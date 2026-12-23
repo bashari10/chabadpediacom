@@ -1,6 +1,9 @@
 # סטטוס – chabadpedia.com
 
-עודכן: 2026-11-24 · בדיקות: אין חבילת בדיקות (בדיקות ידניות מול השרת) · main=@7dc8d1b3 (לפני הקומיט של ה־handoff) · כל 12 סעיפי מסמך "משימות שרת" הושלמו
+עודכן: 2026-12-23 · בדיקות: אין חבילת בדיקות (בדיקות ידניות מול השרת) · main=@7dc8d1b3 (לפני הקומיט של ה־handoff) · כל 12 סעיפי מסמך "משימות שרת" הושלמו
+
+> **סשן 23.12.2026: תיקון חסימת יצירת חשבונות למנהלים + יצירת Sholem Lougov** ✅ נבדק מול השרת
+> הבעיה: ‏ConfirmAccount חוסם את הציבור (`$wgGroupPermissions['*']['createaccount']=false`), אך ל־sysop הייתה רק הרשאת `confirmaccount` ולא `createaccount`. בעת אישור בקשה התוסף מפנה ל־`Special:CreateAccount`, וההוק ב־`ConfirmAccountHooks::onSpecialPageBeforeExecute` מפנה כל מי שחסר `createaccount` חזרה ל־`RequestAccount` — ולכן האישור נכשל ("registrations by email only"). רק ביורוקרט יכל לאשר. התיקון: הוספת `$wgGroupPermissions['sysop']['createaccount']=true` ב־LocalSettings.php ‏(שורה אחרי ביורוקרט). הציבור (`*`) ו־`user` נשארו חסומים — נבדק עם GroupPermissionsLookup. גיבוי: `~/backups/LocalSettings.php.bak_2026-12-23_201004`. ‏Sholem Lougov: הבקשה (acr_id 11355, אימייל מאומת) טופלה — נוצר חשבון (user id 2674) עם createAndPromote (סיסמה אקראית לא נשמרה; האימייל `sholem@gmail.com` הוגדר ומאומת, כך שאיפוס סיסמה בדוא"ל זמין), והבקשה הממתינה הוסרה מהתור. אתר מחזיר 200.
 
 > **סשן 24.11.2026: הקמה, אבטחה, וכל משימות השרת** ✅ נבדק מול השרת (curl מקומי, API, ובחלק מהמקרים גם בדפדפן)
 > SSH עם מפתח. גיבוי מלא ל־GitHub (קוד ובסיס נתונים) ותמונות ל־tar. אבטחה: הוצאו מהאתר `dump.sql`, ‏`LocalSettings.php.bak_*` ו־`adminer.php`, והוחלפו המפתחות הסודיים וסיסמת בסיס הנתונים. סעיפים 1–11 בוצעו (פירוט בטבלה): אינדקס חיפוש, rest.php (בלוק fastcgi ב־Vhost), sitemap ו־robots בשני האתרים עם cron, canonical, alias `קובץ:` לקבצים מהאתר העברי, Phonos עם eSpeak וסקריפט `~/bin/phonos-espeak`, ffmpeg, רישיון קנייני בשני האתרים, והסרת GA מהאתר העברי. ‏`objectcache` עבר OPTIMIZE.
