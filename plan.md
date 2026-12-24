@@ -17,6 +17,7 @@
   (או דרך `Special:UserRights/Shraga`)
 
 ## שלב 2 – חיפוש (סעיף 1)
+- [x] **TitleKey** הותקן (2026-12-02) — השלמה אוטומטית לא רגישה לאותיות. `extensions/TitleKey` (REL1_43), `wfLoadExtension('TitleKey')`, update.php (טבלת titlekey, 24,827 מפתחות), rebuildTitleKeys. נבדק: "the alter"/"The alter"/"The Alter" מחזירים The Alter Rebbe. גיבוי: ~/backups/LocalSettings.php.bak_2026-12-02_194811
 - [x] לבדוק בממשק ולהשוות את מספר הדפים לכיסוי של `searchindex`
 - [x] `php maintenance/run.php rebuildtextindex` (דקה אחת. 27,969→25,052 שורות)
 - [x] לוודא ש־`$wgDisableSearchUpdate` לא מוגדר ושה־job queue מתרוקן (`showJobs`)
@@ -50,5 +51,9 @@
 - [x] (בוצע 24.11 דרך ChabadPediaCoIl) chabadpedia.co.il: שם: לבטל את Google Analytics Integration או למחוק את `$wgGoogleAnalyticsAccount`
 
 ## לעתיד – AI ותוספים (סעיף 12)
-- Wanda, CirrusSearch ו־Elasticsearch: צריך root ו־Docker, וגם להפסיק לבזבז זיכרון (כרגע 12GB בשימוש. לבדוק מה צורך)
+- Wanda, CirrusSearch ו־Elasticsearch: נבחן 2026-12-17 — **לא בוצע, מסוכן כרגע**.
+  חסמים: (א) אין root/sudo (משתמש רגיל uid 1003) → אי אפשר שירות systemd/חבילת מערכת;
+  (ב) זיכרון חנוק: 15GB סה"כ, MariaDB לבדו ~9.3GB, פנוי ~0.4GB, swap ~1.8/2GB. reindex של 26K דפים → סיכון OOM שמפיל את שני האתרים.
+  נדרש קודם: root + פינוי ~2GB (להוריד innodb_buffer_pool_size ב-MariaDB) או הוספת RAM. אז ES מ-tarball (JDK מובנה) עם heap חסום, localhost בלבד.
+  הערה: rest.php כבר מחזיר 200+JSON (לא 404), וההשלמה כבר לא רגישה לאותיות (TitleKey). החיפוש הנוכחי: ברירת מחדל MySQL.
 - Kartographer וייצוא ל־PDF: לבדוק אחרי שיהיו הרשאות root
