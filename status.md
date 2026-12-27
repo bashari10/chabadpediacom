@@ -1,6 +1,12 @@
 # סטטוס – chabadpedia.com
 
-עודכן: 2026-12-23 · בדיקות: אין חבילת בדיקות (בדיקות ידניות מול השרת) · main=@7dc8d1b3 (לפני הקומיט של ה־handoff) · כל 12 סעיפי מסמך "משימות שרת" הושלמו
+עודכן: 2026-12-27 · בדיקות: אין חבילת בדיקות (בדיקות ידניות מול השרת) · main=@7dc8d1b3 (לפני הקומיט של ה־handoff) · כל 12 סעיפי מסמך "משימות שרת" הושלמו
+
+> **סשן 27.12.2026: התקנת WikiSEO (בקשת שרגא), בדיקת Maps** ✅ WikiSEO נבדק מול האתר החי
+> `extensions/WikiSEO` מ־REL1_43, קומיט `88e45b6` (Gerrit של ויקימדיה), הועתק בלי `.git`. בסוף LocalSettings.php: ‏OpenGraph, ‏Twitter, ‏SchemaOrg ותיאור אוטומטי. `WikiSeoOverwritePageImage` נשאר כבוי. גיבוי: `~/backups/LocalSettings.php.bak_2026-12-27_203856`. ביטול: להסיר את הבלוק מסוף הקובץ.
+> תיאור נוצר רק בשמירת דף. לדפים קיימים: מילוי חד־פעמי של כל הערכים (namespace 0) הופעל ב־27.12 בשעה 20:45 UTC, ועדיין רץ בזמן כתיבת הרשומה; לוג: `~/logs/wikiseo-descriptions-2026-12-27.log`. ל־`GenerateDescription.php` יש באג עם `--cleanSentence` (TypeError), ולכן הורץ עותק מתוקן עם המרה ל־`(bool)`. גיבוי הטבלה לפני ההרצה: `~/backups/page_props_2026-12-27_204410.sql.gz`. בדף הראשי התיאור האוטומטי יוצא ".", וצריך תיאור ידני.
+> **Maps 15.1 לא הותקן.** הפקודה שבבקשה נכשלת בלי `composer.lock`, ו־`composer update` מלא משדרג 6 ספריות ליבה ומסיר 6. אם יוחלט להתקין: ספריות נפרדות, קודם על עותק.
+> ⚠️ הליבה 1.43.1; הגרסה העדכנית בענף 1.43.15, ו־8 עדכוני אבטחה חסרים.
 
 > **סשן 23.12.2026: החרגת מנהלים מחסימת יצירת חשבונות + יצירת Sholem Lougov** ⚠️ נבדק ברינדור בשרת; אישור מלא בדפדפן כמנהל טרם נבדק
 > מקור החסימה ("registrations by email only"): `extensions/JPCustom/src/Hooks.php`. כש־`MediaWiki:DisableRegistration` הוא true, ה־hook ‏`BeforePageDisplay` מחק את תוכן `Special:CreateAccount` לכולם, והציג את `MediaWiki:DisableAccountMessage`. אישור בקשה ב־ConfirmAccounts עובר דרך הדף הזה, ולכן נחסמו גם ביורוקרטים. (גרסה קודמת של הרשומה ייחסה זאת בטעות רק להרשאות.)
