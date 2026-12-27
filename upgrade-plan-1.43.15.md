@@ -5,7 +5,7 @@
 ## מצב
 - ✅ גיבוי: `~/backups/pre-upgrade-2026-12-27/` (`db.sql.gz` בלי תוכן objectcache, `code.tar.gz`, 14 תמונות חדשות מאז ה־tar של 24.11). שחזור מסד הנתונים נבדק: 76 שניות, 101 טבלאות, ומספר השורות זהה ב־8 טבלאות שנבדקו. שחזור `code.tar.gz` לא נבדק.
 - ✅ עץ קוד 1.43.15 מלא: `~/upgrade-1.43.15/site`, כולל תוספים מ־REL1_43 ותיקוני JPCustom ו־WikiSEO. ל־CheckUser ול־TimedMediaHandler הותקנו הספריות החסרות (php-jwt, ‏getid3).
-- ✅ עותק ניסוי: מסד `chabadpedia_staging`, הגדרות ב־`site/LocalSettings.php` (טוען את `LocalSettings.live.php` ומנתק דואר). `update.php` עבר ב־4 שניות. השרת המקומי נעצר אחרי הבדיקות.
+- ✅ עותק ניסוי: מסד `chabadpedia_staging`, הגדרות ב־`site/LocalSettings.php` (טוען את `LocalSettings.live.php` ומנתק דואר). `update.php` עבר ב־4 שניות. השרת המקומי נעצר אחרי הבדיקות. המסד רוקן אחרי השדרוג ונשמר לשדרוגים ולבדיקות הבאים (פרטים ב־`status.md`, "סביבה").
 - ⚠️ `/tmp` הוא tmpfs (זיכרון RAM). **לא לשים שם קבצים גדולים.**
 
 ## תוצאות הבדיקות (2026-12-27)
