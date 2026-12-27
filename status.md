@@ -2,12 +2,19 @@
 
 עודכן: 2026-12-27 · בדיקות: אין חבילת בדיקות (בדיקות ידניות מול השרת) · main=@7dc8d1b3 (לפני הקומיט של ה־handoff) · כל 12 סעיפי מסמך "משימות שרת" הושלמו
 
+> **27.12.2026, 22:54 UTC: הליבה שודרגה מ־1.43.1 ל־1.43.15** ✅ נבדק באתר החי
+> קריאה בלבד בערך 3 דקות (22:53:54 עד 22:56:46). `update.php` לקח 15 שניות, לוג: `~/logs/update-1.43.15-2026-12-27.log`. מספר הגרסאות, המשתמשים, הדפים והיומנים זהה לפני ואחרי; 2,717 שורות ב־cu_changes עברו לטבלאות החדשות של CheckUser. 74 דפים בלי שגיאות, 60 תמונות נטענו, SMTP קיבל מייל בדיקה.
+> ⚠️ **תוסף מקומי חדש: `extensions/ForeignThumbCompat`** (וקטע בסוף LocalSettings.php). בלעדיו כל התמונות מ־chabadpedia.co.il נשברות, כי 1.43.15 דורשת `iiprop=thumburls` והאתר בעברית עדיין על 1.43.1. להסיר אחרי שהוא ישודרג.
+> TemplateStylesExtender עלה מ־1.2.2 ל־3.1.0 (הישן מפיל דפים בגרסה החדשה). התוספים שהותקנו בנפרד עודכנו ל־REL1_43. בלי תיקיות `.git` (נשמרו ב־`~/upgrade-1.43.15/gits`).
+> **חזרה לאחור:** הקוד הישן ב־`~/backups/old-site-1.43.1-2026-12-27` (בלי `images/` ו־`sitemap/`, שהועברו לאתר החדש); מסד הנתונים ב־`~/backups/pre-upgrade-2026-12-27/db-final.sql.gz`. שחזור המסד ימחק עריכות שנעשו אחרי השדרוג.
+> לא הועתקו: `xmlrpc.php`, `readme.html`, `license.txt` (WordPress), `AdminControlFlags`, `MinervaNeue1`, ותיקיית ה־CTRL-X. לא נבדק: מראה בדפדפן, והעלאת קובץ דרך הממשק (האחסון עצמו נבדק). העותק `site/` במאגר הזה עדיין של הקוד הישן.
+
 > **סשן 27.12.2026: התקנת WikiSEO (בקשת שרגא), בדיקת Maps** ✅ WikiSEO נבדק מול האתר החי
 > `extensions/WikiSEO` מ־REL1_43, קומיט `88e45b6` (Gerrit של ויקימדיה), הועתק בלי `.git`. בסוף LocalSettings.php: ‏OpenGraph, ‏Twitter, ‏SchemaOrg ותיאור אוטומטי. `WikiSeoOverwritePageImage` נשאר כבוי. גיבוי: `~/backups/LocalSettings.php.bak_2026-12-27_203856`. ביטול: להסיר את הבלוק מסוף הקובץ.
 > תיאור נוצר רק בשמירת דף. לדפים קיימים: מילוי חד־פעמי של כל הערכים (namespace 0) הסתיים ב־27.12 בשעה 21:32 UTC; 78 תיאורים שהיו רק "." נמחקו (רשימה: `~/logs/wikiseo-no-description-2026-12-27.tsv`); לוג: `~/logs/wikiseo-descriptions-2026-12-27.log`. ל־`GenerateDescription.php` יש באג עם `--cleanSentence` (TypeError), ולכן הורץ עותק מתוקן עם המרה ל־`(bool)`. גיבוי הטבלה לפני ההרצה: `~/backups/page_props_2026-12-27_204410.sql.gz`. בדף הראשי התיאור האוטומטי יוצא ".", וצריך תיאור ידני.
 > ⚠️ **תיקון מקומי ב־WikiSEO, יידרס בעדכון התוסף:** `includes/DeferredDescriptionUpdate.php`. הבאג (קיים גם ב־master): ‏`doUpdate` קרא מ־PageProps (מטמון של 10 שניות), ולכן אחרי צפייה בדף לא כתב מחדש את התיאור ש־LinksUpdate מחק. התיקון קורא ישירות מה־primary. לפני: כ־2/3 מהערכים שהתרעננו איבדו תיאור; אחרי: 19 מתוך 19 נשמרו. גיבוי המקור: `~/backups/WikiSEO-DeferredDescriptionUpdate.php.bak_2026-12-27_213518`, הקובץ המתוקן: `~/backups/DDU_patched.php`. הושלמו 437 ערכים; סה"כ 12,250 מתוך 12,328 עם תיאור, ול־78 אין טקסט מתאים (`~/logs/wikiseo-no-text-2026-12-27.tsv`), כולל הדף הראשי ודפי Portal.
 > **Maps 15.1 לא הותקן.** הפקודה שבבקשה נכשלת בלי `composer.lock`, ו־`composer update` מלא משדרג 6 ספריות ליבה ומסיר 6. אם יוחלט להתקין: ספריות נפרדות, קודם על עותק.
-> ⚠️ הליבה 1.43.1; הגרסה העדכנית בענף 1.43.15, ו־8 עדכוני אבטחה חסרים.
+> הליבה שודרגה ל־1.43.15 באותו יום (ראו למעלה).
 
 > **סשן 23.12.2026: החרגת מנהלים מחסימת יצירת חשבונות + יצירת Sholem Lougov** ⚠️ נבדק ברינדור בשרת; אישור מלא בדפדפן כמנהל טרם נבדק
 > מקור החסימה ("registrations by email only"): `extensions/JPCustom/src/Hooks.php`. כש־`MediaWiki:DisableRegistration` הוא true, ה־hook ‏`BeforePageDisplay` מחק את תוכן `Special:CreateAccount` לכולם, והציג את `MediaWiki:DisableAccountMessage`. אישור בקשה ב־ConfirmAccounts עובר דרך הדף הזה, ולכן נחסמו גם ביורוקרטים. (גרסה קודמת של הרשומה ייחסה זאת בטעות רק להרשאות.)
@@ -19,7 +26,7 @@
 > ⚠️ שינויים באתר העברי נעשים מסשן נפרד בחיבור ChabadPediaCoIl (משתמש `chabadpedia`). ‏Cloudflare לא נוקה, כי אין גישה.
 
 ## סביבה
-- MediaWiki 1.43.1, עיצוב Vector 2022, ‏PHP 8.3 בשורת הפקודה ו־PHP-FPM 8.1 בשרת, ‏MariaDB 11.4, שפת האתר: `en`
+- MediaWiki 1.43.15, עיצוב Vector 2022, ‏PHP 8.3 בשורת הפקודה ו־PHP-FPM 8.1 בשרת, ‏MariaDB 11.4, שפת האתר: `en`
 - שרת: 8 ליבות, ‏15GB RAM (כ־3.4GB זמינים), דיסק 154GB (39GB פנויים)
 - משתמש `chabadpediacom` **בלי sudo/root**. אין גישה לקונפיגורציית nginx (‏CloudPanel). ‏PHP-FPM 8.1, פורט 16002
 - Cloudflare לפני האתר: בקשות אוטומטיות מקבלות 403 (challenge). בדיקות נעשו מול השרת ישירות (`--resolve ...:127.0.0.1`)
