@@ -29,6 +29,7 @@ use InvalidArgumentException;
 use MailAddress;
 use MediaWiki\Auth\AuthenticationRequest;
 use MediaWiki\Auth\AuthManager;
+use MediaWiki\Auth\TemporaryPasswordAuthenticationRequest;
 use MediaWiki\Block\AbstractBlock;
 use MediaWiki\Block\Block;
 use MediaWiki\Block\SystemBlock;
@@ -409,26 +410,22 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 					MediaWikiServices::getInstance()->getDBLoadBalancerFactory(),
 					$flags
 				);
-				$queryBuilder = $dbr->newSelectQueryBuilder()
-					->select( [ 'actor_id', 'actor_user', 'actor_name' ] )
-					->from( 'actor' )
-					->recency( $flags );
-				if ( $this->mFrom === 'name' ) {
-					// make sure to use normalized form of IP for anonymous users
-					$queryBuilder->where( [ 'actor_name' => IPUtils::sanitizeIP( $this->mName ) ] );
-				} else {
-					$queryBuilder->where( [ 'actor_id' => $this->mActorId ] );
-				}
-				$row = $queryBuilder->caller( __METHOD__ )->fetchRow();
 
-				if ( !$row ) {
-					// Ugh.
+				$actorStore = MediaWikiServices::getInstance()->getActorStore();
+				if ( $this->mFrom === 'name' ) {
+					$userIdentity = $actorStore->getUserIdentityByName( $this->mName, $flags );
+				} else {
+					$userIdentity = $actorStore->getActorById( $this->mActorId, $dbr );
+				}
+
+				if ( !$userIdentity ) {
 					$this->loadDefaults( $this->mFrom === 'name' ? $this->mName : false );
-				} elseif ( $row->actor_user ) {
-					$this->mId = $row->actor_user;
+				} elseif ( $userIdentity->getId() ) {
+					$this->mId = $userIdentity->getId();
 					$this->loadFromId( $flags );
 				} else {
-					$this->loadDefaults( $row->actor_name, $row->actor_id );
+					$userName = $userIdentity->getName();
+					$this->loadDefaults( $userName, $actorStore->findActorIdByName( $userName, $dbr ) );
 				}
 				break;
 			case 'session':
@@ -695,10 +692,12 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 
 	/**
 	 * Factory method to fetch whichever user has a given email confirmation code.
+	 *
 	 * This code is generated when an account is created or its e-mail address
 	 * has changed.
 	 *
-	 * If the code is invalid or has expired, returns NULL.
+	 * Returns the user if the code is still valid (not expired)
+	 * or if it has already been used to confirm the email.
 	 *
 	 * @see UserFactory::newFromConfirmationCode
 	 *
@@ -1826,6 +1825,29 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 	}
 
 	/**
+	 * Invalidate temporary passwords sent by e-mail for this user.
+	 * This should be called after an e-mail address change (T192727).
+	 *
+	 * @since 1.48 (also backported to 1.47.1, 1.46.5, 1.45.10, 1.43.15)
+	 */
+	public function invalidateTemporaryPassword(): void {
+		if ( !$this->isRegistered() ) {
+			// Accounts not yet created (e.g. during account creation) have no temporary password
+			return;
+		}
+		$manager = MediaWikiServices::getInstance()->getAuthManager();
+		$reqs = $manager->getAuthenticationRequests( AuthManager::ACTION_REMOVE, $this );
+		$req = AuthenticationRequest::getRequestByClass( $reqs, TemporaryPasswordAuthenticationRequest::class );
+		if ( $req ) {
+			$status = $manager->allowsAuthenticationDataChange( $req );
+			if ( $status->isOK() ) {
+				// isAddition avoids invalidating the user's bot passwords
+				$manager->changeAuthenticationData( $req, isAddition: true );
+			}
+		}
+	}
+
+	/**
 	 * Get the user's current token.
 	 * @param bool $forceCreation Force the generation of a new token if the
 	 *   user doesn't have one (default=true for backwards compatibility).
@@ -1950,9 +1972,9 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 
 		$emailAuthentication = $config->get( MainConfigNames::EmailAuthentication );
 
-		if ( $emailAuthentication && $type === 'changed' ) {
+		if ( $emailAuthentication && $type === 'changed' && $this->isEmailConfirmed() ) {
 			// Send the user an email notifying the user of the change in registered
-			// email address on their previous email address
+			// email address on their previous verified email address
 			$change = $str != '' ? 'changed' : 'removed';
 			$notificationResult = $this->sendMail(
 				wfMessage( 'notificationemail_subject_' . $change )->text(),
@@ -2070,7 +2092,7 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 			global $wgLang;
 			$userOptionsLookup = MediaWikiServices::getInstance()
 				->getUserOptionsLookup();
-			$value = $userOptionsLookup->getOption( $this, 'date' );
+			$value = $userOptionsLookup->getOption( $this, 'date' ) ?? 'default';
 			$map = $wgLang->getDatePreferenceMigrationMap();
 			if ( isset( $map[$value] ) ) {
 				$value = $map[$value];
@@ -2809,6 +2831,7 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 	/**
 	 * Generate a new e-mail confirmation token and send a confirmation/invalidation
 	 * mail to the user's given address.
+	 * Any preexisting e-mail confirmation token will be invalidated.
 	 *
 	 * @param string $type Message to send, either "created", "changed" or "set"
 	 * @return Status
@@ -2816,9 +2839,9 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 	public function sendConfirmationMail( $type = 'created' ) {
 		global $wgLang;
 		$expiration = null; // gets passed-by-ref and defined in next line.
-		$token = $this->confirmationToken( $expiration );
-		$url = $this->confirmationTokenUrl( $token );
-		$invalidateURL = $this->invalidationTokenUrl( $token );
+		$token = $this->getConfirmationToken( $expiration );
+		$url = $this->getConfirmationTokenUrl( $token );
+		$invalidateURL = $this->getInvalidationTokenUrl( $token );
 		$this->saveSettings();
 
 		if ( $type == 'created' || $type === false ) {
@@ -2902,18 +2925,27 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 	/**
 	 * Generate, store, and return a new e-mail confirmation code.
 	 * A hash (unsalted, since it's used as a key) is stored.
+	 * Any preexisting e-mail confirmation token will be invalidated.
 	 *
 	 * @note Call saveSettings() after calling this function to commit
 	 * this change to the database.
 	 *
-	 * @param string &$expiration Accepts the expiration time @phan-output-reference
+	 * @since 1.45
+	 *
+	 * @param null|string &$expiration Timestamp at which the generated token expires @phan-output-reference
+	 * @param int|null $tokenLifeTimeSeconds Optional lifetime of the token in seconds.
+	 * Defaults to the value of $wgUserEmailConfirmationTokenExpiry if not set.
 	 * @return string New token
 	 */
-	protected function confirmationToken( &$expiration ) {
-		$userEmailConfirmationTokenExpiry = MediaWikiServices::getInstance()
+	public function getConfirmationToken(
+		?string &$expiration,
+		?int $tokenLifeTimeSeconds = null
+	): string {
+		$tokenLifeTimeSeconds ??= MediaWikiServices::getInstance()
 			->getMainConfig()->get( MainConfigNames::UserEmailConfirmationTokenExpiry );
-		$now = time();
-		$expires = $now + $userEmailConfirmationTokenExpiry;
+		$now = ConvertibleTimestamp::time();
+
+		$expires = $now + $tokenLifeTimeSeconds;
 		$expiration = wfTimestamp( TS_MW, $expires );
 		$this->load();
 		$token = MWCryptRand::generateHex( 32 );
@@ -2921,6 +2953,16 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 		$this->mEmailToken = $hash;
 		$this->mEmailTokenExpires = $expiration;
 		return $token;
+	}
+
+	/**
+	 * Deprecated alias for getConfirmationToken() for CentralAuth.
+	 * @deprecated Use getConfirmationToken() instead.
+	 * @param string|null &$expiration @phan-output-reference
+	 * @return string
+	 */
+	protected function confirmationToken( &$expiration ) {
+		return $this->getConfirmationToken( $expiration );
 	}
 
 	/**
@@ -2935,15 +2977,30 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 
 	/**
 	 * Return a URL the user can use to confirm their email address.
+	 *
+	 * @since 1.45
 	 * @param string $token Accepts the email confirmation token
 	 * @return string New token URL
 	 */
-	protected function confirmationTokenUrl( $token ) {
+	public function getConfirmationTokenUrl( string $token ): string {
 		return $this->getTokenUrl( 'ConfirmEmail', $token );
 	}
 
 	/**
 	 * Return a URL the user can use to invalidate their email address.
+	 *
+	 * @since 1.45
+	 * @param string $token Accepts the email confirmation token
+	 * @return string New token URL
+	 */
+	public function getInvalidationTokenUrl( string $token ): string {
+		return $this->getTokenUrl( 'InvalidateEmail', $token );
+	}
+
+	/**
+	 * Deprecated alias for getInvalidationTokenUrl() for CentralAuth.
+	 *
+	 * @deprecated Use getInvalidationTokenUrl() instead.
 	 * @param string $token Accepts the email confirmation token
 	 * @return string New token URL
 	 */
@@ -2952,7 +3009,7 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 	}
 
 	/**
-	 * Internal function to format the e-mail validation/invalidation URLs.
+	 * Function to create a special page URL with a token path parameter.
 	 * This uses a quickie hack to use the
 	 * hardcoded English names of the Special: pages, for ASCII safety.
 	 *
@@ -2961,11 +3018,12 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 	 * also sometimes can get corrupted in some browsers/mailers
 	 * (T8957 with Gmail and Internet Explorer).
 	 *
+	 * @since 1.45
 	 * @param string $page Special page
 	 * @param string $token
 	 * @return string Formatted URL
 	 */
-	protected function getTokenUrl( $page, $token ) {
+	public function getTokenUrl( string $page, string $token ): string {
 		// Hack to bypass localization of 'Special:'
 		$title = Title::makeTitle( NS_MAIN, "Special:$page/$token" );
 		return $title->getCanonicalURL();
@@ -3001,6 +3059,8 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 		$this->mEmailTokenExpires = null;
 		$this->setEmailAuthenticationTimestamp( null );
 		$this->mEmail = '';
+		// Changing the e-mail address invalidates temporary password sent to the previous address (T192727)
+		$this->invalidateTemporaryPassword();
 		$this->getHookRunner()->onInvalidateEmailComplete( $this );
 		return true;
 	}
@@ -3211,14 +3271,36 @@ class User implements Stringable, Authority, UserIdentity, UserEmailContact {
 	 *
 	 * @return User|null Returns null if the user was not found in the DB
 	 * @since 1.27
+	 * @deprecated since 1.45. Use User::getInstanceFromPrimary() instead. The exact equivalent of
+	 *   this method is getInstanceFromPrimary() with the READ_EXCLUSIVE flag, but most callers
+	 *   didn't actually need an exclusive lock, and overusing it is harmful, so consider whether
+	 *   you really need locking.
 	 */
 	public function getInstanceForUpdate() {
+		return $this->getInstanceFromPrimary( IDBAccessObject::READ_EXCLUSIVE );
+	}
+
+	/**
+	 * Get a new instance of this user that was loaded from the primary DB
+	 *
+	 * Use this instead of the main context User when updating that user or updating something else
+	 * based on the user's data, to avoid updating based on outdated information.
+	 *
+	 * Optionally you can set a shared or exclusive lock on the user record with the $loadFlags
+	 * option. Only use this (especially with an exclusive lock) when absolutely necessary, as
+	 * overuse of locks can have significant performance impact.
+	 *
+	 * @param int $loadFlags Optional IDBAccessObject flags for locking
+	 * @return User|null Returns null if the user was not found in the DB
+	 * @since 1.45
+	 */
+	public function getInstanceFromPrimary( int $loadFlags = IDBAccessObject::READ_LATEST ): ?User {
 		if ( !$this->getId() ) {
 			return null; // anon
 		}
 
 		$user = self::newFromId( $this->getId() );
-		if ( !$user->loadFromId( IDBAccessObject::READ_EXCLUSIVE ) ) {
+		if ( !$user->loadFromId( $loadFlags ) ) {
 			return null;
 		}
 

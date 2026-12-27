@@ -20,8 +20,8 @@
  */
 namespace Popups;
 
-use ExtensionRegistry;
 use MediaWiki\Config\Config;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\SpecialPage\SpecialPageFactory;
 use MediaWiki\Title\Title;
 use MediaWiki\User\Options\UserOptionsLookup;
@@ -52,22 +52,9 @@ class PopupsContext {
 	public const PREVIEWS_DISABLED = false;
 
 	/**
-	 * User preference key to enable/disable Page Previews
-	 */
-	public const PREVIEWS_OPTIN_PREFERENCE_NAME = 'popups';
-
-	/**
-	 * User preference key to enable/disable Reference Previews. Named
-	 * "mwe-popups-referencePreviews-enabled" in localStorage for anonymous users.
-	 */
-	public const REFERENCE_PREVIEWS_PREFERENCE_NAME = 'popups-reference-previews';
-
-	/**
 	 * Flags passed on to JS representing preferences
 	 */
 	private const NAV_POPUPS_ENABLED = 1;
-	private const REF_TOOLTIPS_ENABLED = 2;
-	private const REFERENCE_PREVIEWS_ENABLED = 4;
 
 	/**
 	 * @var Config
@@ -105,7 +92,6 @@ class PopupsContext {
 	 * @param PopupsGadgetsIntegration $gadgetsIntegration Gadgets integration helper
 	 * @param SpecialPageFactory $specialPageFactory
 	 * @param UserOptionsLookup $userOptionsLookup
-	 *  events
 	 */
 	public function __construct(
 		Config $config,
@@ -114,12 +100,11 @@ class PopupsContext {
 		SpecialPageFactory $specialPageFactory,
 		UserOptionsLookup $userOptionsLookup
 	) {
+		$this->config = $config;
 		$this->extensionRegistry = $extensionRegistry;
 		$this->gadgetsIntegration = $gadgetsIntegration;
 		$this->specialPageFactory = $specialPageFactory;
 		$this->userOptionsLookup = $userOptionsLookup;
-
-		$this->config = $config;
 	}
 
 	/**
@@ -128,14 +113,6 @@ class PopupsContext {
 	 */
 	public function conflictsWithNavPopupsGadget( User $user ) {
 		return $this->gadgetsIntegration->conflictsWithNavPopupsGadget( $user );
-	}
-
-	/**
-	 * @param User $user User whose gadgets settings are being checked
-	 * @return bool
-	 */
-	public function conflictsWithRefTooltipsGadget( User $user ) {
-		return $this->gadgetsIntegration->conflictsWithRefTooltipsGadget( $user );
 	}
 
 	/**
@@ -149,44 +126,10 @@ class PopupsContext {
 
 	/**
 	 * @param User $user User whose preferences are checked
-	 * @return bool whether or not to show reference previews
-	 */
-	public function isReferencePreviewsEnabled( User $user ) {
-		if ( !$this->config->get( 'PopupsReferencePreviews' ) ) {
-			return false;
-		}
-
-		return !$user->isNamed() || $this->userOptionsLookup->getBoolOption(
-			$user, self::REFERENCE_PREVIEWS_PREFERENCE_NAME
-		);
-	}
-
-	/**
-	 * @param User $user User whose preferences are checked
 	 * @return int
 	 */
 	public function getConfigBitmaskFromUser( User $user ) {
-		return ( $this->conflictsWithNavPopupsGadget( $user ) ? self::NAV_POPUPS_ENABLED : 0 ) |
-			( $this->conflictsWithRefTooltipsGadget( $user ) ? self::REF_TOOLTIPS_ENABLED : 0 ) |
-			( $this->isReferencePreviewsEnabled( $user ) ? self::REFERENCE_PREVIEWS_ENABLED : 0 );
-	}
-
-	/**
-	 * @param User $user User whose preferences are checked
-	 * @return bool
-	 */
-	public function shouldSendModuleToUser( User $user ) {
-		if ( !$user->isNamed() ) {
-			return true;
-		}
-
-		$shouldLoadPagePreviews = $this->userOptionsLookup->getBoolOption(
-			$user,
-			self::PREVIEWS_OPTIN_PREFERENCE_NAME
-		);
-		$shouldLoadReferencePreviews = $this->isReferencePreviewsEnabled( $user );
-
-		return $shouldLoadPagePreviews || $shouldLoadReferencePreviews;
+		return ( $this->conflictsWithNavPopupsGadget( $user ) ? self::NAV_POPUPS_ENABLED : 0 );
 	}
 
 	/**

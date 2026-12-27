@@ -296,7 +296,9 @@ class InfoAction extends FormlessAction {
 		$pageInfo['header-basic'] = [];
 
 		// Display title
-		$displayTitle = $pageProperties['displaytitle'] ??
+		// Nothing enforces that the page property is safe HTML, so sanitize it
+		$displayTitle = isset( $pageProperties['displaytitle'] ) ?
+			Sanitizer::removeSomeTags( $pageProperties['displaytitle'] ) :
 			htmlspecialchars( $title->getPrefixedText(), ENT_NOQUOTES );
 
 		$pageInfo['header-basic'][] = [
@@ -909,7 +911,10 @@ class InfoAction extends FormlessAction {
 					$result['authors'] = (int)$dbr->newSelectQueryBuilder()
 						->select( "COUNT(DISTINCT $field)" )
 						->from( 'revision' )
-						->where( [ $pageField => $id ] )
+						->where( [
+							$pageField => $id,
+							$dbr->bitAnd( 'rev_deleted', RevisionRecord::DELETED_USER ) . ' = 0',
+						] )
 						->caller( $fname )
 						->fetchField();
 				}
@@ -932,7 +937,10 @@ class InfoAction extends FormlessAction {
 					->select( "COUNT(DISTINCT $field)" )
 					->from( 'revision' )
 					->where( [ $pageField => $id ] )
-					->andWhere( [ $dbr->expr( 'rev_timestamp', '>=', $threshold ) ] )
+					->andWhere( [
+						$dbr->expr( 'rev_timestamp', '>=', $threshold ),
+						$dbr->bitAnd( 'rev_deleted', RevisionRecord::DELETED_USER ) . ' = 0',
+					] )
 					->caller( $fname )
 					->fetchField();
 

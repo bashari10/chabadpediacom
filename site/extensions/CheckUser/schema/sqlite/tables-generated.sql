@@ -7,7 +7,6 @@ CREATE TABLE /*_*/cu_changes (
   cuc_namespace INTEGER DEFAULT 0 NOT NULL,
   cuc_title BLOB DEFAULT '' NOT NULL,
   cuc_actor BIGINT UNSIGNED NOT NULL,
-  cuc_actiontext BLOB DEFAULT '' NOT NULL,
   cuc_comment_id BIGINT UNSIGNED NOT NULL,
   cuc_minor SMALLINT DEFAULT 0 NOT NULL,
   cuc_page_id INTEGER UNSIGNED DEFAULT 0 NOT NULL,
@@ -20,9 +19,7 @@ CREATE TABLE /*_*/cu_changes (
   cuc_xff BLOB DEFAULT '',
   cuc_xff_hex VARCHAR(255) DEFAULT NULL,
   cuc_agent BLOB DEFAULT NULL,
-  cuc_agent_id BIGINT UNSIGNED DEFAULT 0 NOT NULL,
-  cuc_private BLOB DEFAULT NULL,
-  cuc_only_for_read_old SMALLINT DEFAULT 0 NOT NULL
+  cuc_agent_id BIGINT UNSIGNED DEFAULT 0 NOT NULL
 );
 
 CREATE INDEX cuc_ip_hex_time ON /*_*/cu_changes (cuc_ip_hex, cuc_timestamp);

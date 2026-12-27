@@ -2,11 +2,10 @@
 
 namespace MediaWiki\CheckUser\Test\Integration\Logging;
 
-use LogFormatter;
 use LogFormatterTestCase;
+use MediaWiki\Context\RequestContext;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Tests\Unit\Permissions\MockAuthorityTrait;
-use RequestContext;
 
 /**
  * @group CheckUser
@@ -211,13 +210,15 @@ class CheckUserPrivateEventLogFormatterTest extends LogFormatterTestCase {
 				'type' => 'checkuser-private-event',
 				'action' => 'login-success',
 				'user_text' => $targetUser->getName(),
+				'actor' => $targetUser->getActorId(),
 				'params' => [
 					'4::target' => $targetUser->getName(),
 				],
 			],
 			false
 		);
-		$formatter = LogFormatter::newFromRow( $row );
+		$row['user_id'] = $targetUser->getId();
+		$formatter = $this->getServiceContainer()->getLogFormatterFactory()->newFromRow( $row );
 		$formatter->context->setAuthority( $logViewUser );
 		$this->assertEquals(
 			"Successfully logged in to $wikiName as $expectedName",

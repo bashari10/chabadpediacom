@@ -4,15 +4,16 @@ namespace MediaWiki\CheckUser\Tests\Integration\Services;
 
 use CannotCreateActorException;
 use DatabaseLogEntry;
-use Language;
 use LogEntryBase;
 use MediaWiki\CheckUser\CheckUserQueryInterface;
+use MediaWiki\CheckUser\Services\CheckUserCentralIndexManager;
 use MediaWiki\CheckUser\Services\CheckUserInsert;
 use MediaWiki\CheckUser\Tests\Integration\CheckUserCommonTraitTest;
-use MediaWiki\MediaWikiServices;
+use MediaWiki\Language\Language;
 use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\User\UserIdentityValue;
 use MediaWikiIntegrationTestCase;
+use Psr\Log\LoggerInterface;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
@@ -26,7 +27,26 @@ class CheckUserInsertTest extends MediaWikiIntegrationTestCase {
 	use TempUserTestTrait;
 
 	private function setUpObject(): CheckUserInsert {
-		return MediaWikiServices::getInstance()->get( 'CheckUserInsert' );
+		return $this->getServiceContainer()->get( 'CheckUserInsert' );
+	}
+
+	private function installMockCheckUserIndexManagerThatExpectsCall(
+		$expectedUserIdentity, $expectedTimestamp, $expectedHasRevisionId
+	) {
+		// Check that a call to CheckUserCentralIndexManager::recordActionInCentralIndexes is made
+		$mockCheckUserCentralIndexManager = $this->createMock( CheckUserCentralIndexManager::class );
+		$mockCheckUserCentralIndexManager->expects( $this->once() )
+			->method( 'recordActionInCentralIndexes' )
+			->willReturnCallback( function ( $performer, $ip, $domainID, $timestamp, $hasRevisionId ) use (
+				$expectedUserIdentity, $expectedTimestamp, $expectedHasRevisionId
+			) {
+				// Check that the parameters are as expected for the call to this method
+				$this->assertTrue( $expectedUserIdentity->equals( $performer ) );
+				$this->assertSame( $this->getDb()->getDomainID(), $domainID );
+				$this->assertSame( $expectedTimestamp, $timestamp );
+				$this->assertSame( $expectedHasRevisionId, $hasRevisionId );
+			} );
+		$this->setService( 'CheckUserCentralIndexManager', $mockCheckUserCentralIndexManager );
 	}
 
 	/** @dataProvider provideInsertIntoCuChangesTable */
@@ -34,15 +54,22 @@ class CheckUserInsertTest extends MediaWikiIntegrationTestCase {
 		array $row, array $fields, array $expectedRow, $checkUserInsert = null
 	) {
 		ConvertibleTimestamp::setFakeTime( '20240506070809' );
+		$performer = $this->getTestUser()->getUserIdentity();
+		// Only mock the service if we don't already have an instance of CheckUserInsert. Mocking at this stage
+		// will not do anything for the test if an instance already exists.
+		if ( $checkUserInsert === null ) {
+			$expectedHasRevisionId = ( $row['cuc_this_oldid'] ?? 0 ) !== 0;
+			$this->installMockCheckUserIndexManagerThatExpectsCall(
+				$performer, $row['cuc_timestamp'] ?? '20240506070809', $expectedHasRevisionId
+			);
+		}
 		$checkUserInsert ??= $this->setUpObject();
-		$checkUserInsert->insertIntoCuChangesTable( $row, __METHOD__, $this->getTestUser()->getUserIdentity() );
+		$checkUserInsert->insertIntoCuChangesTable( $row, __METHOD__, $performer );
 		$expectedRow = $this->convertTimestampInExpectedRowToDbFormat( $fields, $expectedRow );
-		$this->assertSelect(
-			'cu_changes',
-			$fields,
-			'',
-			[ $expectedRow ]
-		);
+		$this->newSelectQueryBuilder()
+			->select( $fields )
+			->from( 'cu_changes' )
+			->assertRowValue( $expectedRow );
 	}
 
 	public static function provideInsertIntoCuChangesTable() {
@@ -51,11 +78,11 @@ class CheckUserInsertTest extends MediaWikiIntegrationTestCase {
 				[],
 				[
 					'cuc_ip', 'cuc_ip_hex', 'cuc_xff', 'cuc_xff_hex', 'cuc_page_id',
-					'cuc_namespace', 'cuc_minor', 'cuc_title', 'cuc_actiontext',
+					'cuc_namespace', 'cuc_minor', 'cuc_title',
 					'cuc_this_oldid', 'cuc_last_oldid', 'cuc_type', 'cuc_agent',
 					'cuc_timestamp'
 				],
-				[ '127.0.0.1', '7F000001', '', null, 0, NS_MAIN, 0, '', '', 0, 0, RC_LOG, '', '20240506070809' ]
+				[ '127.0.0.1', '7F000001', '', null, 0, NS_MAIN, 0, '', 0, 0, RC_LOG, '', '20240506070809' ]
 			],
 		];
 	}
@@ -65,17 +92,23 @@ class CheckUserInsertTest extends MediaWikiIntegrationTestCase {
 		array $row, array $fields, array $expectedRow, $checkUserInsert = null
 	) {
 		ConvertibleTimestamp::setFakeTime( '20240506070809' );
+		$performer = $this->getTestUser()->getUserIdentity();
+		// Only mock the service if we don't already have an instance of CheckUserInsert. Mocking at this stage
+		// will not do anything for the test if an instance already exists.
+		if ( $checkUserInsert === null ) {
+			$this->installMockCheckUserIndexManagerThatExpectsCall(
+				$performer, $row['cupe_timestamp'] ?? '20240506070809', false
+			);
+		}
 		$checkUserInsert ??= $this->setUpObject();
 		$checkUserInsert->insertIntoCuPrivateEventTable(
-			$row, __METHOD__, $this->getTestUser()->getUserIdentity()
+			$row, __METHOD__, $performer
 		);
 		$expectedRow = $this->convertTimestampInExpectedRowToDbFormat( $fields, $expectedRow );
-		$this->assertSelect(
-			'cu_private_event',
-			$fields,
-			'',
-			[ $expectedRow ]
-		);
+		$this->newSelectQueryBuilder()
+			->select( $fields )
+			->from( 'cu_private_event' )
+			->assertRowValue( $expectedRow );
 	}
 
 	public static function provideInsertIntoCuPrivateEventTable() {
@@ -104,18 +137,23 @@ class CheckUserInsertTest extends MediaWikiIntegrationTestCase {
 			'cu_log_event',
 		] );
 		$logEntry = DatabaseLogEntry::newFromId( $logId, $this->getDb() );
+		// Only mock the service if we don't already have an instance of CheckUserInsert. Mocking at this stage
+		// will not do anything for the test if an instance already exists.
+		if ( $checkUserInsert === null ) {
+			$this->installMockCheckUserIndexManagerThatExpectsCall(
+				$logEntry->getPerformerIdentity(), $logEntry->getTimestamp(), false
+			);
+		}
 
 		$checkUserInsert ??= $this->setUpObject();
 		$checkUserInsert->insertIntoCuLogEventTable(
 			$logEntry, __METHOD__, $this->getTestUser()->getUserIdentity()
 		);
 		$expectedRow = $this->convertTimestampInExpectedRowToDbFormat( $fields, $expectedRow );
-		$this->assertSelect(
-			'cu_log_event',
-			$fields,
-			'',
-			[ $expectedRow ]
-		);
+		$this->newSelectQueryBuilder()
+			->select( $fields )
+			->from( 'cu_log_event' )
+			->assertRowValue( $expectedRow );
 	}
 
 	public static function provideInsertIntoCuLogEventTable() {
@@ -146,7 +184,8 @@ class CheckUserInsertTest extends MediaWikiIntegrationTestCase {
 			$this->getServiceContainer()->getHookContainer(),
 			$this->getServiceContainer()->getConnectionProvider(),
 			$mockContentLanguage,
-			$this->getServiceContainer()->getTempUserConfig()
+			$this->getServiceContainer()->getTempUserConfig(),
+			$this->getServiceContainer()->get( 'CheckUserCentralIndexManager' )
 		);
 		if ( $table === 'cu_changes' ) {
 			$this->testInsertIntoCuChangesTable(
@@ -179,7 +218,6 @@ class CheckUserInsertTest extends MediaWikiIntegrationTestCase {
 
 	public static function provideFieldsThatAreTruncated() {
 		return [
-			'cu_changes action text column' => [ 'cu_changes', 'cuc_actiontext' ],
 			'cu_changes XFF column' => [ 'cu_changes', 'cuc_xff' ],
 			'cu_private_event XFF column' => [ 'cu_private_event', 'cupe_xff' ],
 			'cu_log_event XFF column' => [ 'cu_log_event', 'cule_xff' ],
@@ -260,12 +298,10 @@ class CheckUserInsertTest extends MediaWikiIntegrationTestCase {
 		} else {
 			$this->fail( 'Unexpected table.' );
 		}
-		$this->assertSelect(
-			$table,
-			[ CheckUserQueryInterface::RESULT_TABLE_TO_PREFIX[$table] . 'actor' ],
-			'',
-			[ [ $expectedActorId ] ]
-		);
+		$this->newSelectQueryBuilder()
+			->select( CheckUserQueryInterface::RESULT_TABLE_TO_PREFIX[$table] . 'actor' )
+			->from( $table )
+			->assertFieldValue( $expectedActorId );
 	}
 
 	public static function provideCheckUserResultTables() {
@@ -330,11 +366,177 @@ class CheckUserInsertTest extends MediaWikiIntegrationTestCase {
 		$this->setUpObject()->insertIntoCuLogEventTable(
 			$logEntry, __METHOD__, $this->getTestUser()->getUserIdentity()
 		);
-		$this->assertSelect(
-			'cu_log_event',
-			[ 'cule_log_id' ],
-			'',
-			[ [ $logId ] ]
+		$this->newSelectQueryBuilder()
+			->select( 'cule_log_id' )
+			->from( 'cu_log_event' )
+			->assertFieldValue( $logId );
+	}
+
+	private function updateCheckUserData( array $rcAttribs, string $table, array $fields, array &$expectedRow ): void {
+		$this->commonTestsUpdateCheckUserData( $rcAttribs, $fields, $expectedRow );
+		$this->newSelectQueryBuilder()
+			->select( $fields )
+			->from( $table )
+			->assertRowValue( $expectedRow );
+	}
+
+	/** @dataProvider provideUpdateCheckUserDataNoSave */
+	public function testUpdateCheckUserDataNoSave( array $rcAttribs ) {
+		$expectedRow = [];
+		$this->commonTestsUpdateCheckUserData( $rcAttribs, [], $expectedRow );
+		$this->assertRowCount( 0, 'cu_changes', 'cuc_id',
+			'A row was inserted to cu_changes when it should not have been.' );
+		$this->assertRowCount( 0, 'cu_private_event', 'cupe_id',
+			'A row was inserted to cu_private_event when it should not have been.' );
+		$this->assertRowCount( 0, 'cu_log_event', 'cule_id',
+			'A row was inserted to cu_log_event when it should not have been.' );
+	}
+
+	public function testProvideUpdateCheckUserData() {
+		// From RecentChangeTest.php's provideAttribs but modified
+		$attribs = self::getDefaultRecentChangeAttribs();
+		$testUser = new UserIdentityValue( 1337, 'YeaaaahTests' );
+		$actorId = $this->getServiceContainer()->getActorStore()->acquireActorId(
+			$testUser,
+			$this->getDb()
 		);
+		$testCases = [
+			'registered user' => [
+				array_merge( $attribs, [
+					'rc_type' => RC_EDIT,
+					'rc_user' => $testUser->getId(),
+					'rc_user_text' => $testUser->getName(),
+				] ),
+				'cu_changes',
+				[ 'cuc_actor', 'cuc_type' ],
+				[ $actorId, RC_EDIT ]
+			],
+			'Log for special title with no log ID' => [
+				array_merge( $attribs, [
+					'rc_namespace' => NS_SPECIAL,
+					'rc_title' => 'Log',
+					'rc_type' => RC_LOG,
+					'rc_log_type' => ''
+				] ),
+				'cu_private_event',
+				[ 'cupe_title', 'cupe_timestamp', 'cupe_namespace' ],
+				[ 'Log', $this->getDb()->timestamp( $attribs['rc_timestamp'] ), NS_SPECIAL ]
+			],
+			'Log with no log ID and comment ID defined' => [
+				array_merge( $attribs, [
+					'rc_namespace' => NS_SPECIAL,
+					'rc_title' => 'Log',
+					'rc_type' => RC_LOG,
+					'rc_log_type' => '',
+					'rc_comment_id' => $this->getServiceContainer()->getCommentStore()
+						->createComment( $this->getDb(), 'test' )->id,
+				] ),
+				'cu_private_event',
+				[ 'cupe_comment_id' ],
+				[ $this->getServiceContainer()->getCommentStore()->createComment( $this->getDb(), 'test' )->id ]
+			],
+		];
+		foreach ( $testCases as $values ) {
+			$this->updateCheckUserData(
+				$values[0],
+				$values[1],
+				$values[2],
+				$values[3]
+			);
+			$this->truncateTables( [
+				'cu_changes',
+				'cu_private_event',
+				'cu_log_event',
+				'recentchanges'
+			] );
+		}
+	}
+
+	/** @dataProvider provideUpdateCheckUserDataLogEvent */
+	public function testUpdateCheckUserDataLogEvent(
+		array $rcAttribs, string $table, array $fields, array $expectedRow
+	) {
+		ConvertibleTimestamp::setFakeTime( $rcAttribs['rc_timestamp'] );
+		$logId = $this->newLogEntry();
+		// Delete any entries that were created by ::newLogEntry.
+		$this->truncateTables( [ 'cu_log_event' ] );
+		$rcAttribs['rc_logid'] = $logId;
+		$fields[] = 'cule_log_id';
+		$expectedRow[] = $logId;
+		// Pass the expected timestamp through IReadableTimestamp::timestamp to ensure it is in the right format
+		// for the current DB type (T366590).
+		if ( array_key_exists( 'cule_timestamp', $fields ) ) {
+			$keyForTimestamp = array_search( 'cule_timestamp', $fields );
+			$expectedRow[$keyForTimestamp] = $this->getDb()->timestamp( $expectedRow[$keyForTimestamp] );
+		}
+		$this->updateCheckUserData( $rcAttribs, $table, $fields, $expectedRow );
+	}
+
+	public function testUpdateCheckUserDataWhenLogEntryIsMissingT343983() {
+		$expectsWarningLogger = $this->getMockBuilder( LoggerInterface::class )->getMock();
+		$expectsWarningLogger->expects( $this->once() )
+			->method( 'warning' )
+			->willReturnCallback( function ( $message, $context ) {
+				$this->assertSame( -1, $context['rc_logid'] );
+				$this->assertArrayHasKey( 'exception', $context );
+			} );
+		$this->setLogger( 'CheckUser', $expectsWarningLogger );
+
+		$attribs = array_merge(
+			self::getDefaultRecentChangeAttribs(),
+			[
+				'rc_namespace' => NS_SPECIAL,
+				'rc_title' => 'Log',
+				'rc_type' => RC_LOG,
+				'rc_log_type' => '',
+			]
+		);
+		$table = 'cu_private_event';
+		$fields = [ 'cupe_timestamp' ];
+		$expectedRow = [ $this->getDb()->timestamp( $attribs['rc_timestamp'] ) ];
+		ConvertibleTimestamp::setFakeTime( $attribs['rc_timestamp'] );
+		$attribs['rc_logid'] = -1;
+		$this->updateCheckUserData( $attribs, $table, $fields, $expectedRow );
+	}
+
+	public static function provideUpdateCheckUserDataLogEvent() {
+		// From RecentChangeTest.php's provideAttribs but modified
+		$attribs = self::getDefaultRecentChangeAttribs();
+		yield 'Log with log ID' => [
+			array_merge( $attribs, [
+				'rc_namespace' => NS_SPECIAL,
+				'rc_title' => 'Log',
+				'rc_type' => RC_LOG,
+				'rc_log_type' => ''
+			] ),
+			'cu_log_event',
+			[ 'cule_timestamp' ],
+			[ $attribs['rc_timestamp'] ],
+		];
+	}
+
+	public static function provideUpdateCheckUserDataNoSave() {
+		// From RecentChangeTest.php's provideAttribs but modified
+		$attribs = self::getDefaultRecentChangeAttribs();
+		return [
+			'external user' => [
+				array_merge( $attribs, [
+					'rc_type' => RC_EXTERNAL,
+					'rc_user' => 0,
+					'rc_user_text' => 'm>External User',
+				] ),
+				[ 'cuc_ip' ],
+				[],
+			],
+			'categorize' => [
+				array_merge( $attribs, [
+					'rc_namespace' => NS_MAIN,
+					'rc_title' => '',
+					'rc_type' => RC_CATEGORIZE,
+				] ),
+				[ 'cuc_ip' ],
+				[],
+			],
+		];
 	}
 }

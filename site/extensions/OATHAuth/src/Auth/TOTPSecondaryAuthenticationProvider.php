@@ -23,9 +23,9 @@ use MediaWiki\Auth\AuthenticationRequest;
 use MediaWiki\Auth\AuthenticationResponse;
 use MediaWiki\Auth\AuthManager;
 use MediaWiki\Extension\OATHAuth\Module\TOTP;
-use MediaWiki\MediaWikiServices;
+use MediaWiki\Extension\OATHAuth\OATHUserRepository;
+use MediaWiki\Message\Message;
 use MediaWiki\User\User;
-use Message;
 
 /**
  * AuthManager secondary authentication provider for TOTP second-factor authentication.
@@ -37,6 +37,13 @@ use Message;
  * @see https://en.wikipedia.org/wiki/Time-based_One-time_Password_Algorithm
  */
 class TOTPSecondaryAuthenticationProvider extends AbstractSecondaryAuthenticationProvider {
+	private TOTP $module;
+	private OATHUserRepository $userRepository;
+
+	public function __construct( TOTP $module, OATHUserRepository $userRepository ) {
+		$this->module = $module;
+		$this->userRepository = $userRepository;
+	}
 
 	/**
 	 * @param string $action
@@ -58,8 +65,7 @@ class TOTPSecondaryAuthenticationProvider extends AbstractSecondaryAuthenticatio
 	 * @return AuthenticationResponse
 	 */
 	public function beginSecondaryAuthentication( $user, array $reqs ) {
-		$userRepo = MediaWikiServices::getInstance()->getService( 'OATHUserRepository' );
-		$authUser = $userRepo->findByUser( $user );
+		$authUser = $this->userRepository->findByUser( $user );
 
 		if ( !( $authUser->getModule() instanceof TOTP ) ) {
 			return AuthenticationResponse::newAbstain();
@@ -83,29 +89,19 @@ class TOTPSecondaryAuthenticationProvider extends AbstractSecondaryAuthenticatio
 				wfMessage( 'oathauth-login-failed' ), 'error' );
 		}
 
-		$userRepo = MediaWikiServices::getInstance()->getService( 'OATHUserRepository' );
-		$authUser = $userRepo->findByUser( $user );
+		$authUser = $this->userRepository->findByUser( $user );
 		$token = $request->OATHToken;
-
-		if ( !( $authUser->getModule() instanceof TOTP ) ) {
-			$this->logger->warning( 'Two-factor authentication was disabled mid-authentication for {user}', [
-				'user' => $user->getName(),
-			] );
-			return AuthenticationResponse::newAbstain();
-		}
 
 		// Don't increase pingLimiter, just check for limit exceeded.
 		if ( $user->pingLimiter( 'badoath', 0 ) ) {
 			return AuthenticationResponse::newUI(
 				[ new TOTPAuthenticationRequest() ],
-				new Message(
-					'oathauth-throttled',
-					// Arbitrary duration given here
-					[ Message::durationParam( 60 ) ]
-				), 'error' );
+				new Message( 'oathauth-throttled' ),
+				'error'
+			);
 		}
 
-		if ( $authUser->getModule()->verify( $authUser, [ 'token' => $token ] ) ) {
+		if ( $this->module->verify( $authUser, [ 'token' => $token ] ) ) {
 			return AuthenticationResponse::newPass();
 		}
 

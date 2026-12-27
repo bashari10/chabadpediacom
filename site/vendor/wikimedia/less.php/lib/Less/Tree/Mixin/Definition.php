@@ -1,22 +1,36 @@
 <?php
+declare( strict_types = 1 );
+
 /**
  * @private
  */
 class Less_Tree_Mixin_Definition extends Less_Tree_Ruleset {
+	/** @var string */
 	public $name;
+	/** @var Less_Tree_Selector[] */
 	public $selectors;
+	/** @var array[] */
 	public $params;
+	/** @var int */
 	public $arity = 0;
+	/** @var Less_Tree[] */
 	public $rules;
-	public $lookups		= [];
-	public $required	= 0;
-	public $frames		= [];
+	/** @var array[][] */
+	public $lookups = [];
+	/** @var int */
+	public $required = 0;
+	/** @var array */
+	public $frames = [];
+	/** @var Less_Tree_Condition|null */
 	public $condition;
+	/** @var bool */
 	public $variadic;
+	/** @var string[] */
 	public $optionalParameters = [];
 
 	public function __construct( $name, $params, $rules, $condition, $variadic = false, $frames = [] ) {
-		$this->name = $name;
+		// NOTE: Used by Less_Tree_Mixin_Call
+		$this->name = $name !== '' ? $name : 'anonymous mixin';
 		$this->selectors = [ new Less_Tree_Selector( [ new Less_Tree_Element( null, $name ) ] ) ];
 
 		$this->params = $params;
@@ -27,15 +41,17 @@ class Less_Tree_Mixin_Definition extends Less_Tree_Ruleset {
 		if ( $params ) {
 			$this->arity = count( $params );
 			foreach ( $params as $p ) {
-				if ( !isset( $p['name'] ) || ( $p['name'] && !isset( $p['value'] ) ) ) {
+				// NOTE: Less.js 3.13.1 does a !p.name check in the second half that we omit, because it is impossible.
+				if ( !isset( $p['name'] ) || !isset( $p['value'] ) ) {
 					$this->required++;
 				} else {
-					$this->optionalParameters[ (string)$p['name'] ] = true;
+					$this->optionalParameters[] = $p['name'];
 				}
 			}
 		}
 
 		$this->frames = $frames;
+		$this->allowRoot = true;
 		$this->SetRulesetIndex();
 	}
 
@@ -190,7 +206,7 @@ class Less_Tree_Mixin_Definition extends Less_Tree_Ruleset {
 
 		// set array to prevent error on array_merge
 		if ( !is_array( $this->frames ) ) {
-			 $this->frames = [];
+			$this->frames = [];
 		}
 
 		$frame = $this->compileParams( $env, array_merge( $this->frames, $env->frames ), $args );
@@ -221,14 +237,15 @@ class Less_Tree_Mixin_Definition extends Less_Tree_Ruleset {
 
 	/**
 	 * @param array[] $args
-	 * @param Less_Environment|null $env
-	 * @see less-2.5.3.js#Definition.prototype.matchArgs
+	 * @see less-3.13.1.js#Definition.prototype.matchArgs
 	 */
-	public function matchArgs( $args, $env = null ) {
+	public function matchArgs( $args, Less_Environment $context ) {
 		$allArgsCnt = count( $args );
 		$requiredArgsCnt = 0;
 		foreach ( $args as $arg ) {
-			if ( !array_key_exists( $arg['name'], $this->optionalParameters ) ) {
+			// NOTE: A positional mixin arg will have a name of null in Less_Tree_Mixin_Call::compile,
+			// which is never in the optionalParameters array.
+			if ( !in_array( $arg['name'], $this->optionalParameters, true ) ) {
 				$requiredArgsCnt++;
 			}
 		}
@@ -245,11 +262,11 @@ class Less_Tree_Mixin_Definition extends Less_Tree_Ruleset {
 			}
 		}
 
+		// check patterns
 		$len = min( $requiredArgsCnt, $this->arity );
-
 		for ( $i = 0; $i < $len; $i++ ) {
 			if ( !isset( $this->params[$i]['name'] ) && !isset( $this->params[$i]['variadic'] ) ) {
-				if ( $args[$i]['value']->compile( $env )->toCSS() != $this->params[$i]['value']->compile( $env )->toCSS() ) {
+				if ( $args[$i]['value']->compile( $context )->toCSS() != $this->params[$i]['value']->compile( $context )->toCSS() ) {
 					return false;
 				}
 			}

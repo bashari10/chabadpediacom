@@ -1,9 +1,12 @@
 {
 	"@metadata": {
 		"authors": [
-			"Christian Yakubu"
+			"Christian Yakubu",
+			"Yambutigra",
+			"Mashud Abdul-Rahaman"
 		]
 	},
+	"mobile-frontend-copyright": "Lahabari bɛni kpa $1 Na-ala ba yelila sheila",
 	"mobile-frontend-terms-text": "Sɔya ni zalinsi",
 	"mobile-frontend-view": "Nuchɛni-baŋ guabu",
 	"mobile-frontend-view-desktop": "Desktop"

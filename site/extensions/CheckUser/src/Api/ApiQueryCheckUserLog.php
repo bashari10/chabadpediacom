@@ -2,9 +2,9 @@
 
 namespace MediaWiki\CheckUser\Api;
 
-use ApiBase;
-use ApiQuery;
-use ApiQueryBase;
+use MediaWiki\Api\ApiBase;
+use MediaWiki\Api\ApiQuery;
+use MediaWiki\Api\ApiQueryBase;
 use MediaWiki\CheckUser\Services\CheckUserLogService;
 use MediaWiki\CommentStore\CommentStore;
 use MediaWiki\User\UserFactory;
@@ -43,6 +43,12 @@ class ApiQueryCheckUserLog extends ApiQueryBase {
 		$db = $this->getDB();
 		$params = $this->extractRequestParams();
 		$this->checkUserRightsAny( 'checkuser-log' );
+
+		// Deny sitewide blocked users access (T157883)
+		$block = $this->getAuthority()->getBlock();
+		if ( $block && $block->isSitewide() ) {
+			$this->dieBlocked( $block );
+		}
 
 		$limit = $params['limit'];
 		$continue = $params['continue'];

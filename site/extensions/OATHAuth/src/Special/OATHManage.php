@@ -19,16 +19,18 @@
 
 namespace MediaWiki\Extension\OATHAuth\Special;
 
-use HTMLForm;
+use ErrorPageError;
 use MediaWiki\Config\ConfigException;
 use MediaWiki\Extension\OATHAuth\HTMLForm\IManageForm;
+use MediaWiki\Extension\OATHAuth\IAuthKey;
 use MediaWiki\Extension\OATHAuth\IModule;
 use MediaWiki\Extension\OATHAuth\OATHAuthModuleRegistry;
 use MediaWiki\Extension\OATHAuth\OATHUser;
 use MediaWiki\Extension\OATHAuth\OATHUserRepository;
 use MediaWiki\Html\Html;
+use MediaWiki\HTMLForm\HTMLForm;
+use MediaWiki\Message\Message;
 use MediaWiki\SpecialPage\SpecialPage;
-use Message;
 use MWException;
 use OOUI\ButtonWidget;
 use OOUI\HorizontalLayout;
@@ -53,10 +55,7 @@ class OATHManage extends SpecialPage {
 	 */
 	protected $action;
 
-	/**
-	 * @var IModule|null
-	 */
-	protected $requestedModule;
+	protected ?IModule $requestedModule;
 
 	/**
 	 * Initializes a page to manage available 2FA modules
@@ -74,7 +73,6 @@ class OATHManage extends SpecialPage {
 
 		$this->userRepo = $userRepo;
 		$this->moduleRegistry = $moduleRegistry;
-		$this->authUser = $this->userRepo->findByUser( $this->getUser() );
 	}
 
 	/**
@@ -85,13 +83,23 @@ class OATHManage extends SpecialPage {
 	}
 
 	/**
+	 * @inheritDoc
+	 */
+	protected function getLoginSecurityLevel() {
+		return $this->getName();
+	}
+
+	/**
 	 * @param null|string $subPage
 	 */
 	public function execute( $subPage ) {
+		$this->authUser = $this->userRepo->findByUser( $this->getUser() );
+
 		$this->getOutput()->enableOOUI();
 		$this->getOutput()->disallowUserJs();
 		$this->setAction();
 		$this->setModule();
+		$this->addHelpLink( 'Extension:OATHAuth' );
 
 		parent::execute( $subPage );
 
@@ -99,7 +107,7 @@ class OATHManage extends SpecialPage {
 			// Performing an action on a requested module
 			$this->clearPage();
 			if ( $this->shouldShowDisableWarning() ) {
-				$this->showDisableWarning();
+				$this->showDisableWarning( $this->requestedModule );
 				return;
 			}
 			$this->addModuleHTML( $this->requestedModule );
@@ -122,7 +130,15 @@ class OATHManage extends SpecialPage {
 	 * @throws UserNotLoggedIn
 	 */
 	public function checkPermissions() {
-		$this->requireLogin();
+		$this->requireNamedUser();
+
+		if ( !$this->authUser->getCentralId() ) {
+			throw new ErrorPageError(
+				'oathauth-enable',
+				'oathauth-must-be-central',
+				[ $this->getUser()->getName() ]
+			);
+		}
 
 		$canEnable = $this->getUser()->isAllowed( 'oathauth-enable' );
 
@@ -134,11 +150,6 @@ class OATHManage extends SpecialPage {
 			// No enabled module and cannot enable - nothing to do
 			$this->displayRestrictionError();
 		}
-
-		if ( $this->action === static::ACTION_ENABLE && !$this->getRequest()->wasPosted() ) {
-			// Trying to change the 2FA method (one is already enabled)
-			$this->checkLoginSecurityLevel( 'oathauth-enable' );
-		}
 	}
 
 	private function setAction(): void {
@@ -147,12 +158,24 @@ class OATHManage extends SpecialPage {
 
 	private function setModule(): void {
 		$moduleKey = $this->getRequest()->getVal( 'module', '' );
-		$this->requestedModule = $this->moduleRegistry->getModuleByKey( $moduleKey );
+		$this->requestedModule = ( $moduleKey && $this->moduleRegistry->moduleExists( $moduleKey ) )
+			? $this->moduleRegistry->getModuleByKey( $moduleKey )
+			: null;
 	}
 
 	private function addEnabledHTML(): void {
 		$this->addHeading( $this->msg( 'oathauth-ui-enabled-module' ) );
-		$this->addModuleHTML( $this->authUser->getModule() );
+
+		$modules = array_unique(
+			array_map(
+				static fn ( IAuthKey $key ) => $key->getModule(),
+				$this->authUser->getKeys(),
+			)
+		);
+
+		foreach ( $modules as $module ) {
+			$this->addModuleHTML( $this->moduleRegistry->getModuleByKey( $module ) );
+		}
 	}
 
 	private function addAlternativesHTML(): void {
@@ -167,7 +190,7 @@ class OATHManage extends SpecialPage {
 
 	private function addInactiveHTML(): void {
 		foreach ( $this->moduleRegistry->getAllModules() as $module ) {
-			if ( $this->isModuleEnabled( $module ) ) {
+			if ( $this->isModuleEnabled( $module ) || !$this->isModuleAvailable( $module ) ) {
 				continue;
 			}
 			$this->addModuleHTML( $module );
@@ -180,14 +203,14 @@ class OATHManage extends SpecialPage {
 		)->parseAsBlock() );
 	}
 
-	private function addModuleHTML( ?IModule $module ): void {
-		if ( $module instanceof IModule && $this->isModuleRequested( $module ) ) {
+	private function addModuleHTML( IModule $module ): void {
+		if ( $this->isModuleRequested( $module ) ) {
 			$this->addCustomContent( $module );
 			return;
 		}
 
 		$panel = $this->getGenericContent( $module );
-		if ( $module instanceof IModule && $this->isModuleEnabled( $module ) ) {
+		if ( $this->isModuleEnabled( $module ) ) {
 			$this->addCustomContent( $module, $panel );
 		}
 
@@ -197,7 +220,7 @@ class OATHManage extends SpecialPage {
 	/**
 	 * Get the panel with generic content for a module
 	 */
-	private function getGenericContent( ?IModule $module ): PanelLayout {
+	private function getGenericContent( IModule $module ): PanelLayout {
 		$modulePanel = new PanelLayout( [
 			'framed' => true,
 			'expanded' => false,
@@ -209,7 +232,7 @@ class OATHManage extends SpecialPage {
 			'label' => $module->getDisplayName()->text()
 		] );
 		if ( $this->shouldShowGenericButtons() ) {
-			$enabled = $module && $this->isModuleEnabled( $module );
+			$enabled = $this->isModuleEnabled( $module );
 			$button = new ButtonWidget( [
 				'label' => $this
 					->msg( $enabled ? 'oathauth-disable-generic' : 'oathauth-enable-generic' )
@@ -231,7 +254,7 @@ class OATHManage extends SpecialPage {
 		return $modulePanel;
 	}
 
-	private function addCustomContent( IModule $module, PanelLayout $panel = null ): void {
+	private function addCustomContent( IModule $module, ?PanelLayout $panel = null ): void {
 		$form = $module->getManageForm(
 			$this->action,
 			$this->authUser,
@@ -266,11 +289,26 @@ class OATHManage extends SpecialPage {
 	}
 
 	private function isModuleEnabled( IModule $module ): bool {
-		$enabled = $this->authUser->getModule();
-		if ( !$enabled ) {
+		return (bool)$this->authUser->getKeysForModule( $module->getName() );
+	}
+
+	/**
+	 * Verifies if the module is available to be enabled
+	 *
+	 * @param IModule $module
+	 * @return bool
+	 */
+	private function isModuleAvailable( IModule $module ): bool {
+		$form = $module->getManageForm(
+			static::ACTION_ENABLE,
+			$this->authUser,
+			$this->userRepo,
+			$this->getContext()
+		);
+		if ( $form === '' ) {
 			return false;
 		}
-		return $enabled->getName() === $module->getName();
+		return true;
 	}
 
 	/**
@@ -327,7 +365,7 @@ class OATHManage extends SpecialPage {
 
 	private function hasAlternativeModules(): bool {
 		foreach ( $this->moduleRegistry->getAllModules() as $module ) {
-			if ( !$this->isModuleEnabled( $module ) ) {
+			if ( !$this->isModuleEnabled( $module ) && $this->isModuleAvailable( $module ) ) {
 				return true;
 			}
 		}
@@ -340,33 +378,43 @@ class OATHManage extends SpecialPage {
 			$this->authUser->isTwoFactorAuthEnabled();
 	}
 
-	private function showDisableWarning(): void {
+	private function showDisableWarning( IModule $module ): void {
 		$panel = new PanelLayout( [
 			'padded' => true,
 			'framed' => true,
 			'expanded' => false
 		] );
-		$headerMessage = $this->isSwitch() ?
-			$this->msg( 'oathauth-switch-method-warning-header' ) :
-			$this->msg( 'oathauth-disable-method-warning-header' );
-		$genericMessage = $this->isSwitch() ?
+
+		$isSwitch = $this->isSwitch();
+		$currentDisplayName = $module->getDisplayName();
+		$newDisplayName = $this->requestedModule->getDisplayName();
+
+		$genericMessage = $isSwitch ?
 			$this->msg(
 				'oathauth-switch-method-warning',
-				$this->authUser->getModule()->getDisplayName(),
-				$this->requestedModule->getDisplayName()
+				$currentDisplayName,
+				$newDisplayName
 			) :
-			$this->msg( 'oathauth-disable-method-warning', $this->authUser->getModule()->getDisplayName() );
+			$this->msg( 'oathauth-disable-method-warning', $currentDisplayName );
 
 		$panel->appendContent( new HtmlSnippet(
 			$genericMessage->parseAsBlock()
 		) );
 
-		$customMessage = $this->authUser->getModule()->getDisableWarningMessage();
+		$customMessage = $module->getDisableWarningMessage();
 		if ( $customMessage instanceof Message ) {
 			$panel->appendContent( new HtmlSnippet(
 				$customMessage->parseAsBlock()
 			) );
 		}
+
+		$nextStepMessage = $isSwitch ?
+			$this->msg( 'oathauth-switch-method-next-step', $currentDisplayName, $newDisplayName ) :
+			$this->msg( 'oathauth-disable-method-next-step', $currentDisplayName );
+
+		$panel->appendContent( new HtmlSnippet(
+			$nextStepMessage->parseAsBlock()
+		) );
 
 		$button = new ButtonWidget( [
 			'label' => $this->msg( 'oathauth-disable-method-warning-button-label' )->plain(),
@@ -377,6 +425,10 @@ class OATHManage extends SpecialPage {
 			'flags' => [ 'primary', 'progressive' ]
 		] );
 		$panel->appendContent( $button );
+
+		$headerMessage = $isSwitch ?
+			$this->msg( 'oathauth-switch-method-warning-header' ) :
+			$this->msg( 'oathauth-disable-method-warning-header' );
 
 		$this->getOutput()->setPageTitleMsg( $headerMessage );
 		$this->getOutput()->addHTML( $panel->toString() );

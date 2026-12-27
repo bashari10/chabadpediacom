@@ -19,7 +19,8 @@
 			"Opraco",
 			"Re demz",
 			"Tar Lócesilion",
-			"YuriNikolai"
+			"YuriNikolai",
+			"S0rs immanis12"
 		]
 	},
 	"skinname-vector": "Vector legado (2010)",
@@ -66,7 +67,7 @@
 	"skin-theme-name": "Cor",
 	"skin-theme-description": "[Versão experimental, alta probabilidade de apresentar problemas] Reduz a luz emitida pelas telas dos dispositivos.",
 	"skin-theme-day-label": "Claro",
-	"skin-theme-night-label": "Noite",
+	"skin-theme-night-label": "Escuro",
 	"skin-theme-os-label": "Automático",
 	"skin-theme-exclusion-notice": "Esta página está sempre no modo claro.",
 	"vector-search-loader": "Carregando sugestões de pesquisa",
@@ -90,7 +91,7 @@
 	"vector-page-tools-actions-label": "Ações",
 	"vector-pin-element-label": "mover para a barra lateral",
 	"vector-unpin-element-label": "Esconder",
-	"vector-2022-prefs-talkpage": "[[mw:Talk:Reading/Web/Desktop_Improvements|Discussão]]",
+	"vector-2022-prefs-talkpage": "[https://www.mediawiki.org/wiki/Talk:Reading/Web/Desktop_Improvements Discussão]",
 	"tooltip-vector-anon-user-menu-title": "Mais opções",
 	"vector-page-tools-nav-label": "Ferramentas da página",
 	"vector-prefs-limited-width": "Ativar modo de largura limitada",

@@ -16,7 +16,8 @@ class Hooks implements \MediaWiki\Hook\BeforePageDisplayHook {
 		// 1️⃣ BLOCK ACCOUNT CREATION
 		$disableRegistration = strtolower( trim( $this->getInterfaceMessage( 'DisableRegistration' ) ) );
 		if ( $disableRegistration === 'true' || $disableRegistration === 'yes' ) {
-			if ( $title->isSpecial( 'CreateAccount' ) ) {
+			// 2026-12-23: users with 'createaccount' (sysop, bureaucrat) are exempt, so they can approve account requests
+			if ( $title->isSpecial( 'CreateAccount' ) && !$user->isAllowed( 'createaccount' ) ) {
 				$out->clearHTML();
 				$block_message = trim( $this->getInterfaceMessage( 'DisableAccountMessage' ) );
 				$out->addHTML( '<div class="errorbox">'.$block_message.'</div>' );

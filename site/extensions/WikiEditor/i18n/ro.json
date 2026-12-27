@@ -12,7 +12,8 @@
 			"Paloi Sciurala",
 			"Stelistcristi",
 			"Strainu",
-			"Wintereu"
+			"Wintereu",
+			"SlartibartfastT"
 		]
 	},
 	"wikieditor": "Interfață de modificare wikitext avansată",
@@ -49,7 +50,7 @@
 	"wikieditor-toolbar-tool-file": "Imagini și media",
 	"wikieditor-toolbar-tool-file-title": "Inserare fișier",
 	"wikieditor-toolbar-file-target": "Numele fișierului:",
-	"wikieditor-toolbar-file-caption": "Descriere:",
+	"wikieditor-toolbar-file-caption": "Legendă:",
 	"wikieditor-toolbar-file-size": "Mărime:",
 	"wikieditor-toolbar-file-float": "Aliniere:",
 	"wikieditor-toolbar-file-default": "(implicit)",

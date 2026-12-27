@@ -10,7 +10,9 @@
 			"Strainu",
 			"Turbojet",
 			"Woytecr",
-			"Andrei Stroe"
+			"Andrei Stroe",
+			"Vellion Eagle",
+			"SlartibartfastT"
 		]
 	},
 	"discussiontools-autotopicsubpopup-body": "{{GENDER:|Veți}} primi o notificare când cineva publică un nou comentariu în această discuție. Vă puteți ajusta setările de notificări în preferințe.",
@@ -88,6 +90,7 @@
 	"discussiontools-notification-removed-topic-disable": "Opriți primirea notificărilor de acest tip",
 	"discussiontools-notification-removed-topic-disabled-title": "Nu veți mai primi notificări atunci {{GENDER:|când}} un subiect este arhivat sau eliminat.",
 	"discussiontools-notification-removed-topic-disabled-body": "Puteți schimba asta în [[Special:Preferences#mw-prefsection-echo-echosubscriptions|preferințele dvs.]].",
+	"discussiontools-notification-topic-hidden": "(subiect eliminat)",
 	"discussiontools-notification-subscribed-new-comment-header": "$1 a {{GENDER:$2|răspuns}} în cadrul secțiunii „<strong>$4</strong>”.",
 	"discussiontools-notification-subscribed-new-comment-header-bundled": "{{PLURAL:$1|Un răspuns nou|$1 răspunsuri noi|100=99+ de răspunsuri noi}} în „<strong>$3</strong>”.",
 	"discussiontools-notification-subscribed-new-comment-view": "Vezi comentariul",
@@ -137,7 +140,7 @@
 	"discussiontools-replywidget-mode-source": "Sursă",
 	"discussiontools-replywidget-mode-visual": "Vizual",
 	"discussiontools-replywidget-newcomments-button": "Arată $1 {{PLURAL:$1|comentariu nou|comentarii noi}}",
-	"discussiontools-replywidget-newtopic": "Adaugă {{GENDER:|subiectul}}",
+	"discussiontools-replywidget-newtopic": "{{GENDER:|Adaugă}} subiectul",
 	"discussiontools-replywidget-placeholder-newtopic": "Descriere",
 	"discussiontools-replywidget-placeholder-reply": "{{GENDER:|Răspunde}} lui {{BIDI:$1}}",
 	"discussiontools-replywidget-preferences": "Preferințe",
@@ -192,7 +195,7 @@
 	"echo-category-title-dt-subscription-archiving": "{{PLURAL:$1|Arhivări}} ale paginilor de discuție",
 	"echo-pref-tooltip-dt-subscription": "Notifică-mă când cineva publică un nou comentariu într-un subiect la care sunt {{GENDER:|abonat|abonată}}.",
 	"echo-pref-tooltip-dt-subscription-archiving": "Notifică-mă atunci când un subiect la care sunt {{GENDER:|abonat|abonată}} este arhivat sau eliminat dintr-o pagină, sau dacă notificări despre noi comentarii publicate în acel subiect nu pot fi trimise din diverse motive.",
-	"discussiontools-comments-before-first-heading-category-desc": "Pagina de discuție conține comentarii în introducere (înainte de primul antet). Acest lucru poate duce la afișarea incorectă a introducerii sau a comentariilor, mai ales în versiunea mobilă și în aplicațiile mobile.",
+	"discussiontools-comments-before-first-heading-category-desc": "Pagina de discuție conține comentarii în introducere (înainte de primul antet). Acest lucru poate duce la afișarea incorectă a introducerii sau a comentariilor, mai ales pe versiunea pentru mobil și pe aplicațiile pentru mobil.",
 	"tag-discussiontools-added-comment-description": "Un comentariu de pagină de discuție a fost adăugat în această editare",
 	"tag-discussiontools-description": "Editare făcută utilizând Unelte de discuție",
 	"tag-discussiontools-edit": "Comentariu editat",

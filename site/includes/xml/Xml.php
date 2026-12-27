@@ -100,7 +100,11 @@ class Xml {
 	 */
 	public static function elementClean( $element, $attribs = [], $contents = '' ) {
 		if ( $attribs ) {
-			$attribs = array_map( [ Validator::class, 'cleanUp' ], $attribs );
+			foreach ( $attribs as &$attrib ) {
+				if ( is_string( $attrib ) ) {
+					$attrib = Validator::cleanUp( $attrib );
+				}
+			}
 		}
 		if ( $contents ) {
 			$contents =
@@ -751,15 +755,8 @@ class Xml {
 		xml_parser_set_option( $parser, XML_OPTION_CASE_FOLDING, 0 );
 
 		if ( !xml_parse( $parser, $text, true ) ) {
-			// $err = xml_error_string( xml_get_error_code( $parser ) );
-			// $position = xml_get_current_byte_index( $parser );
-			// $fragment = $this->extractFragment( $html, $position );
-			// $this->mXmlError = "$err at byte $position:\n$fragment";
-			xml_parser_free( $parser );
 			return false;
 		}
-
-		xml_parser_free( $parser );
 
 		return true;
 	}

@@ -11,7 +11,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.42.0",
+		"MediaWiki": ">= 1.43.0",
 		"platform": {
 			"ext-openssl": "*"
 		}
@@ -43,6 +43,14 @@
 			"value": false,
 			"description": "Whether to force checkusers into giving a reason for each check they do through Special:CheckUser."
 		},
+		"CheckUserGlobalContributionsCentralWikiId": {
+			"value": false,
+			"description": "The wiki ID to use when redirecting users to [[Special:GlobalContributions]] on a central wiki. If set to false, no redirect occurs."
+		},
+		"CheckUserGlobalContributionsSkippedWikiIds": {
+			"value": [],
+			"description": "An array of wiki IDs that will be skipped when querying for user's global contributions. Edits from these wikis will not be shown on [[Special:GlobalContributions]], regardless of the viewer permissions."
+		},
 		"CheckUserCAMultiLock": {
 			"value": false,
 			"description": "Whether to add a link to Special:MultiLock by CentralAuth to the Special:CheckUser's mass block form. This requires CentralAuth extension to be installed on the wiki. To enable this, set this to an array with a central wiki's database name and an array with the name(s) of the global group(s) to add the link for. Example: [ 'centralDB' => 'metawiki', 'groups' => [ 'steward' ] ]"
@@ -53,7 +61,7 @@
 		},
 		"CheckUserGBtoollink": {
 			"value": false,
-			"description": "Whether to add links for globally blocking accounts shown in Special:CheckUser results"
+			"description": "Configuration for adding links for globally blocking accounts shown in Special:CheckUser results. Array with keys 'centralDB' for the ID of the wiki where global blocks are made, and 'groups' for the groups that can make global blocks there. False if links should not be added."
 		},
 		"CheckUserCollapseCheckUserHelperByDefault": {
 			"value": 2500,
@@ -67,33 +75,21 @@
 			"value": true,
 			"description": "Whether successful login attempts of accounts in the 'bot' user group should be logged in CheckUser logs (assuming wgCheckUserLogLogins is also true)"
 		},
-		"CheckUserLogAdditionalRights": {
-			"value": [],
-			"description": "Additional rights to be used when adding CheckUser log entries"
-		},
 		"CheckUserMaximumRowCount": {
 			"value": 5000,
-			"description": "Maximum number of rows in cu_changes to be used in any query"
+			"description": "Maximum number of rows to be displayed in Special:CheckUser per page of results"
 		},
 		"CheckUserInvestigateMaximumRowCount": {
 			"value": 25000,
-			"description": "Maximum number of rows in cu_changes to be grouped in the Compare table query"
+			"description": "Maximum number of rows from the CheckUser result tables to be grouped in the Compare table query"
 		},
 		"CheckUserTemporaryAccountMaxAge": {
 			"value": 86400,
 			"description": "Number of seconds for which the temporary account API response is fresh"
 		},
-		"CheckUserEventTablesMigrationStage": {
-			"value": 769,
-			"description": "A flag used as the migration stage to the new cu_private_event and cu_log_event tables. Currently set to SCHEMA_COMPAT_NEW | SCHEMA_COMPAT_WRITE_OLD which evaluates to the integer 769."
-		},
 		"CheckUserClientHintsEnabled": {
 			"value": true,
 			"description": "General on/off switch for User-Agent Client Hints functionality. When set to true, CheckUser will request Client Hints headers specified in the CheckUserClientHintsHeaders config variable."
-		},
-		"CheckUserPurgeOldClientHintsData": {
-			"value": true,
-			"description": "Used to control whether CheckUser will attempt to purge old client hint data. This is done so that wgCheckUserClientHintsEnabled can be set to false without preventing cleaning up of old client hint data."
 		},
 		"CheckUserClientHintsRestApiMaxTimeLag": {
 			"value": 1800,
@@ -165,6 +161,26 @@
 		"CheckUserDeveloperMode": {
 			"value": false,
 			"description": "If set to 'true', then CheckUser will be know it is in development mode. Do not enable this on any wikis other than local development wikis. This will allow use of code that is only intended for local development wikis, such as the populateCheckUserTablesWithSimulatedData.php maintenance script which inserts automated testing edits and actions to the wiki."
+		},
+		"CheckUserMaximumIPsToAutoblock": {
+			"value": 1,
+			"description": "The maximum number of IPs to retroactively autoblock when a block is created that is set to autoblock. The actual number of IPs blocked will be smaller if the CheckUser data for this user has less than this number of IPs. If this number is greater, then the IPs blocked are those which were used last."
+		},
+		"CheckUserCentralIndexGroupsToExclude": {
+			"value": [ "bot" ],
+			"description": "Users in any of these user groups will not have their actions stored in the central index tables. Used to reduce the rate at which rows are updated for users which are expected to make frequent updates (such as bots) and often do not need review from the CheckUser tools."
+		},
+		"CheckUserCentralIndexRangesToExclude": {
+			"value": [],
+			"description": "Exclude actions from being recorded in the central user index if they are within the ranges or are using an IP specified in this config. This is ignored for writes to the cuci_temp_edit table. Used to reduce the rate at which rows are updated for users which are expected to make frequent updates."
+		},
+		"CheckUserWriteToCentralIndex": {
+			"value": true,
+			"description": "Whether to add entries to the central index for this local wiki. Useful in case a wiki is not part of a SUL system or is written to too often, so cannot be represented in a central table."
+		},
+		"CheckUserCuciUserRandomChanceDebounceCutoff": {
+			"value": 3600,
+			"description": "Used to control when the random chance to update the cuci_user table is applied. Set to false to disable the random chance of not writing. By default the random chance is applied when the last timestamp for this user and wiki was recorded less than an hour ago."
 		}
 	},
 	"APIListModules": {
@@ -197,6 +213,23 @@
 				"DBLoadBalancerFactory",
 				"ActorStore",
 				"BlockManager"
+			]
+		},
+		{
+			"path": "/checkuser/v0/temporaryaccount/ip/{ip}",
+			"method": "POST",
+			"class": "MediaWiki\\CheckUser\\Api\\Rest\\Handler\\TemporaryAccountIPHandler",
+			"services": [
+				"MainConfig",
+				"JobQueueGroup",
+				"PermissionManager",
+				"UserOptionsLookup",
+				"UserNameUtils",
+				"DBLoadBalancerFactory",
+				"ActorStore",
+				"BlockManager",
+				"TempUserConfig",
+				"CheckUserTemporaryAccountsByIPLookup"
 			]
 		},
 		{
@@ -252,7 +285,8 @@
 			"class": "MediaWiki\\CheckUser\\HookHandler\\Preferences",
 			"services": [
 				"PermissionManager",
-				"CheckUserTemporaryAccountLoggerFactory"
+				"CheckUserTemporaryAccountLoggerFactory",
+				"MainConfig"
 			]
 		},
 		"pageDisplay": {
@@ -263,19 +297,26 @@
 				"UserOptionsLookup"
 			]
 		},
+		"CheckUserPrivateEvents": {
+			"class": "MediaWiki\\CheckUser\\HookHandler\\CheckUserPrivateEventsHandler",
+			"services": [
+				"CheckUserInsert",
+				"MainConfig",
+				"UserIdentityLookup",
+				"UserFactory",
+				"ReadOnlyMode"
+			]
+		},
+		"RetroactiveAutoBlock": {
+			"class": "MediaWiki\\CheckUser\\HookHandler\\PerformRetroactiveAutoblockHandler",
+			"services": [
+				"DBLoadBalancerFactory",
+				"DatabaseBlockStoreFactory",
+				"MainConfig"
+			]
+		},
 		"SchemaChanges": {
 			"class": "MediaWiki\\CheckUser\\HookHandler\\SchemaChangesHandler"
-		},
-		"Contributions": {
-			"class": "MediaWiki\\CheckUser\\HookHandler\\ContributionsHandler",
-			"services": [
-				"MainConfig",
-				"PermissionManager",
-				"DBLoadBalancerFactory",
-				"TempUserConfig",
-				"UserOptionsLookup",
-				"CheckUserLookupUtils"
-			]
 		},
 		"ToolLinks": {
 			"class": "MediaWiki\\CheckUser\\HookHandler\\ToolLinksHandler",
@@ -284,49 +325,68 @@
 				"SpecialPageFactory",
 				"LinkRenderer",
 				"UserIdentityLookup",
-				"UserIdentityUtils"
+				"UserIdentityUtils",
+				"UserOptionsLookup",
+				"TempUserConfig"
 			]
 		},
 		"RenameUserSQLHandler": {
 			"class": "MediaWiki\\CheckUser\\HookHandler\\RenameUserSQLHandler"
 		},
+		"GlobalBlockingHandler": {
+			"class": "MediaWiki\\CheckUser\\HookHandler\\GlobalBlockingHandler",
+			"services": [
+				"ConnectionProvider",
+				"CentralIdLookup",
+				"ActorStoreFactory"
+			]
+		},
+		"SpecialPageInitList": {
+			"class": "MediaWiki\\CheckUser\\HookHandler\\SpecialPageInitListHandler",
+			"services": [
+				"TempUserConfig"
+			]
+		},
+		"RecentChangeSaveHandler": {
+			"class": "MediaWiki\\CheckUser\\HookHandler\\RecentChangeSaveHandler",
+			"services": [
+				"CheckUserInsert",
+				"JobQueueGroup",
+				"DBLoadBalancerFactory"
+			]
+		},
 		"RLRegisterModules": {
 			"class": "MediaWiki\\CheckUser\\HookHandler\\RLRegisterModulesHandler"
-		},
-		"Hooks": {
-			"class": "MediaWiki\\CheckUser\\Hooks"
 		},
 		"UserMerge": {
 			"class": "MediaWiki\\CheckUser\\HookHandler\\UserMergeHandler"
 		}
 	},
 	"Hooks": {
-		"AuthManagerLoginAuthenticateAudit": "Hooks",
-		"ContribsPager::getQueryInfo": "Contributions",
+		"AuthManagerLoginAuthenticateAudit": "CheckUserPrivateEvents",
 		"BeforePageDisplay": [
 			"clienthints",
 			"pageDisplay"
 		],
+		"BeforeInitialize": "pageDisplay",
 		"ContributionsToolLinks": "ToolLinks",
-		"EmailUser": "Hooks",
+		"EmailUser": "CheckUserPrivateEvents",
 		"GetPreferences": "preferences",
+		"GlobalBlockingGetRetroactiveAutoblockIPs": "GlobalBlockingHandler",
 		"LoadExtensionSchemaUpdates": "SchemaChanges",
-		"LocalUserCreated": "Hooks",
-		"PerformRetroactiveAutoblock": "Hooks",
-		"RecentChange_save": "Hooks",
+		"LocalUserCreated": "CheckUserPrivateEvents",
+		"PerformRetroactiveAutoblock": "RetroactiveAutoBlock",
+		"RecentChange_save": "RecentChangeSaveHandler",
 		"RenameUserSQL": "RenameUserSQLHandler",
 		"ResourceLoaderRegisterModules": "RLRegisterModules",
 		"SaveUserOptions": "preferences",
+		"SpecialContributionsBeforeMainOutput": "ToolLinks",
 		"SpecialPageBeforeExecute": "clienthints",
-		"User::mailPasswordInternal": "Hooks",
-		"UserLogoutComplete": "Hooks",
+		"SpecialPage_initList": "SpecialPageInitList",
+		"User::mailPasswordInternal": "CheckUserPrivateEvents",
+		"UserLogoutComplete": "CheckUserPrivateEvents",
 		"UserMergeAccountFields": "UserMerge",
 		"UserToolLinksEdit": "ToolLinks"
-	},
-	"DeprecatedHooks": {
-		"CheckUserInsertForRecentChange": {
-			"deprecatedVersion": "1.40"
-		}
 	},
 	"MessagesDirs": {
 		"CheckUser": [
@@ -352,7 +412,7 @@
 			"packageFiles": [
 				"dispatcher.js",
 				"cidr/cidr.js",
-				"checkuser/caMultiLock.js",
+				"checkuser/getUsersBlockForm.js",
 				"checkuser/checkUserHelper/init.js",
 				"checkuser/checkUserHelper/addCopyElement.js",
 				"checkuser/checkUserHelper/createTable.js",
@@ -394,7 +454,6 @@
 				"mediawiki.pager.styles",
 				"mediawiki.storage",
 				"mediawiki.Title",
-				"mediawiki.Uri",
 				"mediawiki.user",
 				"mediawiki.util",
 				"mediawiki.widgets",
@@ -430,6 +489,9 @@
 				"checkuser-investigate-compare-table-button-filter-label",
 				"checkuser-investigate-subtitle-cancel-button-label",
 				"checkuser-investigate-subtitle-continue-button-label",
+				"checkuser-ip-contributions",
+				"checkuser-ip-contributions-target-label",
+				"checkuser-ip-contributions-target-error-no-ip",
 				"checkuser-tempaccount-no-ip-results",
 				"checkuser-tempaccount-reveal-ip-button-label",
 				"checkuser-tempaccount-reveal-ip-missing",
@@ -465,29 +527,52 @@
 		"remoteExtPath": "CheckUser",
 		"packageFiles": [
 			"tests/qunit/index.js",
-			"tests/qunit/ext.checkUser/checkUserHelper/utils.test.js",
-			"tests/qunit/ext.checkUser/checkUserHelper/createTable.test.js",
-			"tests/qunit/ext.checkUser/checkUserHelper/createTableText.test.js",
-			"tests/qunit/ext.checkUser/checkUserHelper/generateData.test.js",
+			"tests/qunit/ext.checkUser/checkuser/getUsersBlockForm.test.js",
+			"modules/ext.checkUser/checkuser/getUsersBlockForm.js",
+			"tests/qunit/ext.checkUser/checkuser/checkUserHelper/utils.test.js",
+			"tests/qunit/ext.checkUser/checkuser/checkUserHelper/createTable.test.js",
+			"tests/qunit/ext.checkUser/checkuser/checkUserHelper/createTableText.test.js",
+			"tests/qunit/ext.checkUser/checkuser/checkUserHelper/generateData.test.js",
 			"modules/ext.checkUser/checkuser/checkUserHelper/init.js",
 			"modules/ext.checkUser/checkuser/checkUserHelper/addCopyElement.js",
 			"modules/ext.checkUser/checkuser/checkUserHelper/createTable.js",
 			"modules/ext.checkUser/checkuser/checkUserHelper/createTableText.js",
 			"modules/ext.checkUser/checkuser/checkUserHelper/generateData.js",
 			"modules/ext.checkUser/checkuser/checkUserHelper/utils.js",
-			"tests/qunit/ext.checkUser/checkUserHelper/cases/calculateIPNumber.json",
-			"tests/qunit/ext.checkUser/checkUserHelper/cases/compareIPs.json",
-			"tests/qunit/ext.checkUser/checkUserHelper/cases/createTable.json",
-			"tests/qunit/ext.checkUser/checkUserHelper/cases/createTableText.json",
-			"tests/qunit/ext.checkUser/checkUserHelper/cases/generateData.json",
+			"tests/qunit/ext.checkUser/checkuser/checkUserHelper/cases/calculateIPNumber.json",
+			"tests/qunit/ext.checkUser/checkuser/checkUserHelper/cases/compareIPs.json",
+			"tests/qunit/ext.checkUser/checkuser/checkUserHelper/cases/createTable.json",
+			"tests/qunit/ext.checkUser/checkuser/checkUserHelper/cases/createTableText.json",
+			"tests/qunit/ext.checkUser/checkuser/checkUserHelper/cases/generateData.json",
 			"tests/qunit/ext.checkUser.clientHints/index.test.js",
-			"modules/ext.checkUser.clientHints/index.js"
+			"modules/ext.checkUser.clientHints/index.js",
+			"tests/qunit/ext.checkUser/investigate/blockform.test.js",
+			"modules/ext.checkUser/investigate/blockform.js",
+			"tests/qunit/ext.checkUser/investigate/cases/blockFormWidgetVisibility.json",
+			"tests/qunit/ext.checkUser/temporaryaccount/SpecialContributions.test.js",
+			"modules/ext.checkUser/temporaryaccount/SpecialContributions.js",
+			"tests/qunit/ext.checkUser/temporaryaccount/ipRevealUtils.test.js",
+			"modules/ext.checkUser/temporaryaccount/ipRevealUtils.js",
+			"tests/qunit/ext.checkUser/temporaryaccount/ipReveal.test.js",
+			"tests/qunit/ext.checkUser/temporaryaccount/utils.js",
+			"modules/ext.checkUser/temporaryaccount/ipReveal.js",
+			"modules/ext.checkUser/temporaryaccount/rest.js",
+			"tests/qunit/ext.checkUser/temporaryaccount/initOnLoad.test.js",
+			"modules/ext.checkUser/temporaryaccount/initOnLoad.js",
+			"tests/qunit/ext.checkUser/temporaryaccount/initOnHook.test.js",
+			"modules/ext.checkUser/temporaryaccount/initOnHook.js",
+			"tests/qunit/ext.checkUser/temporaryaccount/rest.test.js",
+			"tests/qunit/ext.checkUser/temporaryaccount/SpecialBlock.test.js",
+			"modules/ext.checkUser/temporaryaccount/SpecialBlock.js"
 		],
 		"dependencies": [
 			"mediawiki.qunit-testrunner",
 			"mediawiki.base",
 			"mediawiki.router",
+			"mediawiki.storage",
+			"mediawiki.util",
 			"mediawiki.widgets",
+			"mediawiki.widgets.UserInputWidget",
 			"ext.checkUser",
 			"ext.checkUser.clientHints",
 			"sinonjs"
@@ -499,6 +584,9 @@
 			"checkuser-log": true,
 			"checkuser-temporary-account-no-preference": true,
 			"checkuser-temporary-account-log": true
+		},
+		"checkuser-temporary-account-viewer": {
+			"checkuser-temporary-account": true
 		}
 	},
 	"GrantPermissions": {
@@ -535,11 +623,8 @@
 			"class": "MediaWiki\\CheckUser\\CheckUser\\SpecialCheckUser",
 			"services": [
 				"LinkBatchFactory",
-				"BlockPermissionCheckerFactory",
-				"BlockUserFactory",
 				"UserGroupManager",
 				"CentralIdLookupFactory",
-				"WikiPageFactory",
 				"PermissionManager",
 				"UserIdentityLookup",
 				"CheckUserTokenQueryManager",
@@ -555,7 +640,9 @@
 				"CommentStore",
 				"UserAgentClientHintsLookup",
 				"UserAgentClientHintsFormatter",
-				"CheckUserLookupUtils"
+				"CheckUserLookupUtils",
+				"LogFormatterFactory",
+				"UserOptionsLookup"
 			]
 		},
 		"CheckUserLog": {
@@ -588,7 +675,8 @@
 				"PermissionManager",
 				"CheckUserLogService",
 				"UserIdentityLookup",
-				"UserFactory"
+				"UserFactory",
+				"UrlUtils"
 			]
 		},
 		"InvestigateBlock": {
@@ -633,18 +721,29 @@
 	"ActionFilteredLogs": {
 		"checkuser-temporary-account": {
 			"change-access": [
-				"change-access"
+				"change-access",
+				"af-change-access-enable",
+				"af-change-access-disable"
 			],
 			"view-ips": [
-				"view-ips"
+				"view-ips",
+				"view-temporary-accounts-on-ip",
+				"af-view-protected-var-value"
 			]
 		}
 	},
 	"JobClasses": {
 		"checkuserLogTemporaryAccountAccess": "\\MediaWiki\\CheckUser\\Jobs\\LogTemporaryAccountAccessJob",
-		"checkuserPruneCheckUserDataJob": "\\MediaWiki\\CheckUser\\Jobs\\PruneCheckUserDataJob"
+		"checkuserPruneCheckUserDataJob": "\\MediaWiki\\CheckUser\\Jobs\\PruneCheckUserDataJob",
+		"checkuserUpdateUserCentralIndexJob": {
+			"class": "MediaWiki\\CheckUser\\Jobs\\UpdateUserCentralIndexJob",
+			"services": [
+				"ConnectionProvider"
+			]
+		}
 	},
 	"AutoloadClasses": {
+		"MediaWiki\\CheckUser\\CheckUserQueryInterface": "src/CheckUserQueryInterface.php",
 		"MediaWiki\\CheckUser\\Hook\\CheckUserInsertChangesRow": "src/Hook/CheckUserInsertChangesRowHook.php",
 		"MediaWiki\\CheckUser\\Hook\\CheckUserInsertChangesRowHook": "src/Hook/CheckUserInsertChangesRowHook.php",
 		"MediaWiki\\CheckUser\\Hook\\CheckUserInsertLogEventRow": "src/Hook/CheckUserInsertLogEventRowHook.php",
@@ -660,7 +759,9 @@
 		"MediaWiki\\CheckUser\\Maintenance\\MoveLogEntriesFromCuChanges": "maintenance/moveLogEntriesFromCuChanges.php",
 		"MediaWiki\\CheckUser\\Maintenance\\PopulateCheckUserTablesWithSimulatedData": "maintenance/populateCheckUserTablesWithSimulatedData.php",
 		"MediaWiki\\CheckUser\\Maintenance\\GenerateStatsAboutClientHintsData": "maintenance/generateStatsAboutClientHintsData.php",
-		"MediaWiki\\CheckUser\\Maintenance\\FixTrailingSpacesInLogs": "maintenance/fixTrailingSpacesInLogs.php"
+		"MediaWiki\\CheckUser\\Maintenance\\FixTrailingSpacesInLogs": "maintenance/fixTrailingSpacesInLogs.php",
+		"MediaWiki\\CheckUser\\Maintenance\\DeleteReadOldRowsInCuChanges": "maintenance/deleteReadOldRowsInCuChanges.php",
+		"MediaWiki\\CheckUser\\Maintenance\\PopulateCentralCheckUserIndexTables": "maintenance/populateCentralCheckUserIndexTables.php"
 	},
 	"ServiceWiringFiles": [
 		"src/ServiceWiring.php"
@@ -668,11 +769,17 @@
 	"AutoloadNamespaces": {
 		"MediaWiki\\CheckUser\\": "src/"
 	},
+	"TestAutoloadClasses": {
+		"MediaWiki\\CheckUser\\Tests\\Integration\\Maintenance\\Mocks\\SemiMockedCheckUserDataPurger": "tests/phpunit/integration/maintenance/mocks/SemiMockedCheckUserDataPurger.php"
+	},
 	"TestAutoloadNamespaces": {
 		"MediaWiki\\CheckUser\\Tests\\": "tests/phpunit/",
-		"MediaWiki\\CheckUser\\Tests\\Unit\\": "tests/phpunit/unit",
-		"MediaWiki\\CheckUser\\Tests\\Integration\\": "tests/phpunit/integration"
+		"MediaWiki\\CheckUser\\Tests\\Unit\\": "tests/phpunit/unit/",
+		"MediaWiki\\CheckUser\\Tests\\Integration\\": "tests/phpunit/integration/"
 	},
 	"load_composer_autoloader": true,
+	"DatabaseVirtualDomains": [
+		"virtual-checkuser-global"
+	],
 	"manifest_version": 2
 }

@@ -2,20 +2,23 @@
 
 namespace MediaWiki\CheckUser\Tests\Integration\Api;
 
-use ApiMain;
-use ApiQuery;
-use ApiQueryTokens;
-use ApiTestCase;
 use ManualLogEntry;
+use MediaWiki\Api\ApiMain;
+use MediaWiki\Api\ApiQuery;
+use MediaWiki\Api\ApiQueryTokens;
+use MediaWiki\Block\Block;
 use MediaWiki\CheckUser\Api\ApiQueryCheckUser;
 use MediaWiki\CheckUser\Api\CheckUser\ApiQueryCheckUserAbstractResponse;
 use MediaWiki\CheckUser\Services\ApiQueryCheckUserResponseFactory;
 use MediaWiki\CommentStore\CommentStoreComment;
+use MediaWiki\Content\WikitextContent;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\HookContainer\HookRunner;
 use MediaWiki\Permissions\Authority;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Session\SessionManager;
+use MediaWiki\Tests\Api\ApiTestCase;
+use MediaWiki\Tests\Unit\Permissions\MockAuthorityTrait;
 use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\Title\Title;
 use MediaWiki\User\UserIdentity;
@@ -23,7 +26,6 @@ use MediaWiki\User\UserIdentityValue;
 use TestUser;
 use Wikimedia\TestingAccessWrapper;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
-use WikitextContent;
 
 /**
  * @group API
@@ -40,6 +42,7 @@ use WikitextContent;
 class ApiQueryCheckUserTest extends ApiTestCase {
 
 	use TempUserTestTrait;
+	use MockAuthorityTrait;
 
 	private const INITIAL_API_PARAMS = [
 		'action' => 'query',
@@ -65,12 +68,11 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 	 * @inheritDoc
 	 */
 	public function doApiRequestWithToken(
-		array $params, array $session = null,
-		Authority $performer = null, $tokenType = 'csrf', $paramPrefix = null
+		array $params, ?array $session = null,
+		?Authority $performer = null, $tokenType = 'csrf', $paramPrefix = null
 	) {
 		// From ApiTestCase::doApiRequest() but modified
-		global $wgRequest;
-		$session = $wgRequest->getSessionArray();
+		$session = RequestContext::getMain()->getRequest()->getSessionArray();
 		$sessionObj = SessionManager::singleton()->getEmptySession();
 
 		if ( $session !== null ) {
@@ -98,7 +100,7 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 		return parent::doApiRequestWithToken( $params, $session, $performer, null, $paramPrefix );
 	}
 
-	public function doCheckUserApiRequest( array $params = [], array $session = null, Authority $performer = null ) {
+	public function doCheckUserApiRequest( array $params = [], ?array $session = null, ?Authority $performer = null ) {
 		return $this->doApiRequestWithToken( self::INITIAL_API_PARAMS + $params, $session, $performer );
 	}
 
@@ -141,7 +143,7 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 
 	public function testMissingReasonWhenReasonRequired() {
 		// enable required reason
-		$this->setMwGlobals( 'wgCheckUserForceSummary', true );
+		$this->overrideConfigValue( 'CheckUserForceSummary', true );
 		$this->expectApiErrorCode( 'missingparam' );
 		$this->doCheckUserApiRequest(
 			[
@@ -153,7 +155,7 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 
 	public function testEmptyReasonWhenReasonRequired() {
 		// enable required reason
-		$this->setMwGlobals( 'wgCheckUserForceSummary', true );
+		$this->overrideConfigValue( 'CheckUserForceSummary', true );
 		$this->expectApiErrorCode( 'missingdata' );
 		$this->doCheckUserApiRequest(
 			[
@@ -210,10 +212,37 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider provideExpectedApiResponses
-	 * @dataProvider provideExpectedApiResponsesOnlyForReadNew
-	 */
+	/** @dataProvider provideSitewideBlockedStatuses */
+	public function testWhenUserIsBlocked( bool $blockIsSitewide ): void {
+		$mockBlock = $this->createMock( Block::class );
+		$mockBlock->method( 'isSitewide' )
+			->willReturn( $blockIsSitewide );
+		$mockBlock->method( 'getReasonComment' )
+			->willReturn( CommentStoreComment::newUnsavedComment( 'test' ) );
+
+		if ( $blockIsSitewide ) {
+			$this->expectApiErrorCode( 'blocked' );
+		}
+		$result = $this->doCheckUserApiRequest(
+			[ 'curequest' => 'userips', 'cutarget' => 'CheckUserAPITestUser1', 'cutimecond' => '-3 months' ],
+			performer: $this->mockUserAuthorityWithBlock(
+				$this->getTestUser()->getUserIdentity(),
+				$mockBlock,
+				[ 'checkuser' ]
+			)
+		);
+
+		$this->assertNotNull( $result );
+	}
+
+	public static function provideSitewideBlockedStatuses(): array {
+		return [
+			'User is sitewide blocked' => [ 'blockIsSitewide' => true ],
+			'User is not sitewide blocked' => [ 'blockIsSitewide' => false ],
+		];
+	}
+
+	/** @dataProvider provideExpectedApiResponses */
 	public function testResponseFromApi(
 		$requestType, $expectedRequestTypeInResponse, $target, $timeCond, $xff, $expectedData
 	) {
@@ -314,7 +343,7 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 						'user' => 'CheckUserAPITestUser1',
 						'ip' => '1.2.3.4',
 						'agent' => 'user-agent-for-logout',
-						'summary' => wfMessage( 'checkuser-logout' )->text(),
+						'summary' => wfMessage( 'logentry-checkuser-private-event-user-logout' )->text(),
 						'xff' => '127.2.3.4',
 					],
 					[
@@ -344,16 +373,6 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 					],
 				]
 			],
-		];
-	}
-
-	public static function provideExpectedApiResponsesOnlyForReadNew() {
-		// These tests cases would fail if wgCheckUserEventTablesMigrationStage is set to read old.
-		// This is because the events cannot be written to cu_changes as they have an IP address
-		// performer and were inserted when temporary accounts were enabled.
-		// Once wgCheckUserEventTablesMigrationStage is removed, this can be combined with
-		// ::provideExpectedApiResponses
-		return [
 			'actions on 1.2.3.5 (IP performer when temporary accounts are enabled)' => [
 				'actions',
 				'edits',
@@ -394,21 +413,6 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 		];
 	}
 
-	/** @dataProvider provideExpectedApiResponses */
-	public function testResponseFromApiWhenReadingOld(
-		$requestType, $expectedRequestTypeInResponse, $target, $timeCond, $xff, $expectedData
-	) {
-		// Tests that when wgCheckUserEventTablesMigrationStage is set to read old, the API response does not differ to
-		// the response expected when reading new.
-		$this->setMwGlobals(
-			'wgCheckUserEventTablesMigrationStage',
-			SCHEMA_COMPAT_READ_OLD | SCHEMA_COMPAT_WRITE_BOTH
-		);
-		$this->testResponseFromApi(
-			$requestType, $expectedRequestTypeInResponse, $target, $timeCond, $xff, $expectedData
-		);
-	}
-
 	public function testActionsForHiddenUser() {
 		// Block CheckUserAPITestUser1 with 'hideuser' enabled.
 		$blockStatus = $this->getServiceContainer()->getBlockUserFactory()
@@ -426,12 +430,12 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 			[
 				[
 					'timestamp' => '2023-04-05T06:07:12Z',
-					'ns' => 2,
+					'ns' => null,
 					'title' => wfMessage( 'rev-deleted-user' )->text(),
 					'user' => wfMessage( 'rev-deleted-user' )->text(),
 					'ip' => '1.2.3.4',
 					'agent' => 'user-agent-for-logout',
-					'summary' => wfMessage( 'checkuser-logout' )->text(),
+					'summary' => wfMessage( 'logentry-checkuser-private-event-user-logout' )->text(),
 					'xff' => '127.2.3.4',
 				],
 				[
@@ -625,8 +629,9 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 		$this->truncateTables( [ 'cu_changes', 'cu_log_event' ] );
 
 		// Insert two testing log entries with each performed where one is performed by each test user
-		RequestContext::getMain()->getRequest()->setIP( '127.0.0.1' );
-		RequestContext::getMain()->getRequest()->setHeader( 'User-Agent', 'user-agent-for-logs' );
+		$request = RequestContext::getMain()->getRequest();
+		$request->setIP( '127.0.0.1' );
+		$request->setHeader( 'User-Agent', 'user-agent-for-logs' );
 		ConvertibleTimestamp::setFakeTime( '20230405060707' );
 		$this->createLogEntry( $firstTestUser, $testPage );
 		ConvertibleTimestamp::setFakeTime( '20230405060708' );
@@ -634,8 +639,8 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 
 		// Insert two testing edits to cu_changes with a IP as 127.0.0.2 and have one performed by each test user
 		ConvertibleTimestamp::setFakeTime( '20230405060709' );
-		RequestContext::getMain()->getRequest()->setHeader( 'User-Agent', 'user-agent-for-edits' );
-		RequestContext::getMain()->getRequest()->setIP( '127.0.0.2' );
+		$request->setHeader( 'User-Agent', 'user-agent-for-edits' );
+		$request->setIP( '127.0.0.2' );
 		$this->editPage(
 			Title::newFromDBkey( 'CheckUserTestPage' ),
 			'Testing1231',
@@ -654,8 +659,8 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 		$this->assertTrue( $updater->wasRevisionCreated() );
 
 		// Insert one edit with a different IP and a defined XFF header
-		RequestContext::getMain()->getRequest()->setIP( '1.2.3.4' );
-		RequestContext::getMain()->getRequest()->setHeader( 'X-Forwarded-For', '127.2.3.4' );
+		$request->setIP( '1.2.3.4' );
+		$request->setHeader( 'X-Forwarded-For', '127.2.3.4' );
 		ConvertibleTimestamp::setFakeTime( '20230405060711' );
 		$this->editPage(
 			Title::newFromDBkey( 'CheckUserTestPage' ),
@@ -668,7 +673,7 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 		// Simulate a logout event for the first user
 		$hookRunner = new HookRunner( $this->getServiceContainer()->getHookContainer() );
 		ConvertibleTimestamp::setFakeTime( '20230405060712' );
-		RequestContext::getMain()->getRequest()->setHeader( 'User-Agent', 'user-agent-for-logout' );
+		$request->setHeader( 'User-Agent', 'user-agent-for-logout' );
 		$injectHtml = '';
 		$hookRunner->onUserLogoutComplete(
 			$this->getServiceContainer()->getUserFactory()
@@ -680,13 +685,10 @@ class ApiQueryCheckUserTest extends ApiTestCase {
 		// Simulate a password reset request for the first user on a new IP with no XFF when temporary accounts
 		// are enabled (to set setting cupe_actor to NULL).
 		ConvertibleTimestamp::setFakeTime( '20230405060713' );
-		RequestContext::getMain()->getRequest()->setIP( '1.2.3.5' );
-		RequestContext::getMain()->getRequest()->setHeader( 'X-Forwarded-For', '' );
-		RequestContext::getMain()->getRequest()->setHeader( 'User-Agent', 'user-agent-for-password-reset' );
+		$request->setIP( '1.2.3.5' );
+		$request->setHeader( 'X-Forwarded-For', '' );
+		$request->setHeader( 'User-Agent', 'user-agent-for-password-reset' );
 		$this->enableAutoCreateTempUser();
-		// We cannot write private log events to cu_changes when temporary accounts are enabled if the performer
-		// is an IP address.
-		$this->overrideConfigValue( 'CheckUserEventTablesMigrationStage', SCHEMA_COMPAT_NEW );
 		$hookRunner->onUser__mailPasswordInternal(
 			$this->getServiceContainer()->getUserFactory()
 				->newFromUserIdentity( UserIdentityValue::newAnonymous( '1.2.3.5' ) ),

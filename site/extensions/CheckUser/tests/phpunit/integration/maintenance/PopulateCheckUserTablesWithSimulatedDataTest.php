@@ -3,14 +3,13 @@
 namespace MediaWiki\CheckUser\Tests\Integration\Maintenance;
 
 use MediaWiki\CheckUser\ClientHints\ClientHintsData;
-use MediaWiki\CheckUser\Hooks;
+use MediaWiki\CheckUser\HookHandler\RecentChangeSaveHandler;
 use MediaWiki\CheckUser\Maintenance\PopulateCheckUserTablesWithSimulatedData;
 use MediaWiki\CheckUser\Tests\Integration\CheckUserCommonTraitTest;
-use MediaWiki\MediaWikiServices;
+use MediaWiki\Context\RequestContext;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Tests\Maintenance\MaintenanceBaseTestCase;
 use MediaWiki\User\User;
-use RequestContext;
 use Wikimedia\TestingAccessWrapper;
 
 /**
@@ -54,7 +53,11 @@ class PopulateCheckUserTablesWithSimulatedDataTest extends MaintenanceBaseTestCa
 		}
 		$mockObject->mainRequest = new FauxRequest();
 		RequestContext::getMain()->setRequest( $mockObject->mainRequest );
-		$mockObject->hooks = new Hooks();
+		$mockObject->recentChangeSaveHandler = new RecentChangeSaveHandler(
+			$this->getServiceContainer()->get( 'CheckUserInsert' ),
+			$this->getServiceContainer()->getJobQueueGroup(),
+			$this->getServiceContainer()->getConnectionProvider()
+		);
 		return $mockObject;
 	}
 
@@ -227,22 +230,12 @@ class PopulateCheckUserTablesWithSimulatedDataTest extends MaintenanceBaseTestCa
 			'*',
 			'Should be one log event in the logging table.'
 		);
-		if ( $mockObject->getConfig()->get( 'CheckUserEventTablesMigrationStage' ) & SCHEMA_COMPAT_WRITE_NEW ) {
-			$this->assertRowCount(
-				1,
-				'cu_log_event',
-				'*',
-				'There should one log event in cu_log_event.'
-			);
-		}
-		if ( $mockObject->getConfig()->get( 'CheckUserEventTablesMigrationStage' ) & SCHEMA_COMPAT_WRITE_OLD ) {
-			$this->assertRowCount(
-				1,
-				'cu_changes',
-				'*',
-				'There should one log event in cu_log_event.'
-			);
-		}
+		$this->assertRowCount(
+			1,
+			'cu_log_event',
+			'*',
+			'There should one log event in cu_log_event.'
+		);
 	}
 
 	public static function provideLogActions() {
@@ -268,7 +261,7 @@ class PopulateCheckUserTablesWithSimulatedDataTest extends MaintenanceBaseTestCa
 			$revisionId,
 			'Revision ID should not be null.'
 		);
-		$revisionRecord = MediaWikiServices::getInstance()->getRevisionStore()->getRevisionById( $revisionId );
+		$revisionRecord = $this->getServiceContainer()->getRevisionStore()->getRevisionById( $revisionId );
 		$this->assertTrue(
 			$revisionRecord->getUser()->equals( $testUser ),
 			'Revision was not saved using the correct user.'
@@ -288,7 +281,7 @@ class PopulateCheckUserTablesWithSimulatedDataTest extends MaintenanceBaseTestCa
 	}
 
 	public function testExecuteFailsWhenDevelopmentModeIsOff() {
-		$this->setMwGlobals( 'wgCheckUserDeveloperMode', false );
+		$this->overrideConfigValue( 'CheckUserDeveloperMode', false );
 		$objectUnderTest = $this->createPartialMock( $this->getMaintenanceClass(), [ 'fatalError' ] );
 		$objectUnderTest->expects( $this->once() )
 			->method( 'fatalError' )

@@ -13,6 +13,7 @@ use MediaWiki\Session\Token;
 use MediaWiki\User\BotPassword;
 use MediaWiki\User\User;
 use MWRestrictions;
+use StatusValue;
 use Wikimedia\TestingAccessWrapper;
 
 /**
@@ -238,8 +239,8 @@ class ApiLoginTest extends ApiTestCase {
 			$enableBotPasswords
 		);
 
-		$mockProvider = $this->createMock(
-			AbstractSecondaryAuthenticationProvider::class );
+		$mockProvider = $this->createMock( AbstractSecondaryAuthenticationProvider::class );
+		$mockProvider->method( 'getUniqueId' )->willReturn( __METHOD__ );
 		$mockProvider->method( 'beginSecondaryAuthentication' )->willReturn(
 			AuthenticationResponse::newUI(
 				[ new UsernameAuthenticationRequest ],
@@ -249,6 +250,8 @@ class ApiLoginTest extends ApiTestCase {
 		);
 		$mockProvider->method( 'getAuthenticationRequests' )
 			->willReturn( [] );
+		$mockProvider->method( 'providerAllowsAuthenticationDataChange' )
+			->willReturn( StatusValue::newGood( 'ignored' ) );
 
 		$this->mergeMwGlobalArrayValue( 'wgAuthManagerConfig', [
 			'secondaryauth' => [ [

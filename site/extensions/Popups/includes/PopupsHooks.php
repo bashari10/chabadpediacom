@@ -20,16 +20,14 @@
  */
 namespace Popups;
 
-use ExtensionRegistry;
-use MediaWiki\Auth\Hook\LocalUserCreatedHook;
 use MediaWiki\Config\Config;
-use MediaWiki\Hook\BeforePageDisplayHook;
-use MediaWiki\Hook\MakeGlobalVariablesScriptHook;
+use MediaWiki\Context\IContextSource;
+use MediaWiki\Output\Hook\BeforePageDisplayHook;
+use MediaWiki\Output\Hook\MakeGlobalVariablesScriptHook;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Preferences\Hook\GetPreferencesHook;
-use MediaWiki\ResourceLoader\Context;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\ResourceLoader\Hook\ResourceLoaderGetConfigVarsHook;
-use MediaWiki\User\Hook\UserGetDefaultOptionsHook;
 use MediaWiki\User\Options\UserOptionsManager;
 use MediaWiki\User\User;
 use Psr\Log\LoggerInterface;
@@ -44,9 +42,7 @@ class PopupsHooks implements
 	GetPreferencesHook,
 	BeforePageDisplayHook,
 	ResourceLoaderGetConfigVarsHook,
-	MakeGlobalVariablesScriptHook,
-	UserGetDefaultOptionsHook,
-	LocalUserCreatedHook
+	MakeGlobalVariablesScriptHook
 {
 
 	private const PREVIEWS_PREFERENCES_SECTION = 'rendering/reading';
@@ -83,18 +79,12 @@ class PopupsHooks implements
 
 	/**
 	 * Get custom Popups types registered by extensions
-	 * @param Context $context
 	 * @return array
 	 */
-	public static function getCustomPopupTypes( Context $context ): array {
-		// FIXME: If the module ext.cite.referencePreviews does not exist register reference previews.
-		// This code can be removed once T355194 is complete.
-		$others = $context->getResourceLoader()->getModule( 'ext.cite.referencePreviews' ) ?
-			[] : [ 'ext.popups.referencePreviews' ];
-
-		return array_merge( ExtensionRegistry::getInstance()->getAttribute(
+	public static function getCustomPopupTypes(): array {
+		return ExtensionRegistry::getInstance()->getAttribute(
 			'PopupsPluginModules'
-		), $others );
+		);
 	}
 
 	/**
@@ -109,14 +99,7 @@ class PopupsHooks implements
 		}
 
 		$skinPosition = array_search( 'skin', array_keys( $prefs ) );
-		$readingOptions = self::getPagePreviewPrefToggle( $user, $this->popupsContext );
-
-		if ( $this->config->get( 'PopupsReferencePreviews' ) ) {
-			$readingOptions = array_merge(
-				$readingOptions,
-				self::getReferencePreviewPrefToggle( $user, $this->popupsContext )
-			);
-		}
+		$readingOptions = $this->getPagePreviewPrefToggle( $user );
 
 		if ( $skinPosition !== false ) {
 			$injectIntoIndex = $skinPosition + 1;
@@ -132,10 +115,9 @@ class PopupsHooks implements
 	 * Get Page Preview option
 	 *
 	 * @param User $user User whose preferences are being modified
-	 * @param PopupsContext $context
 	 * @return array[]
 	 */
-	private static function getPagePreviewPrefToggle( User $user, PopupsContext $context ) {
+	private function getPagePreviewPrefToggle( User $user ) {
 		$option = [
 			'type' => 'toggle',
 			'label-message' => 'popups-prefs-optin',
@@ -143,51 +125,14 @@ class PopupsHooks implements
 			'section' => self::PREVIEWS_PREFERENCES_SECTION
 		];
 
-		if ( $context->conflictsWithNavPopupsGadget( $user ) ) {
+		if ( $this->popupsContext->conflictsWithNavPopupsGadget( $user ) ) {
 			$option[ 'disabled' ] = true;
 			$option[ 'help-message' ] = [ 'popups-prefs-disable-nav-gadgets-info',
 				'Special:Preferences#mw-prefsection-gadgets' ];
 		}
 
 		return [
-			PopupsContext::PREVIEWS_OPTIN_PREFERENCE_NAME => $option
-		];
-	}
-
-	/**
-	 * Get Reference Preview option
-	 *
-	 * @param User $user User whose preferences are being modified
-	 * @param PopupsContext $context
-	 * @return array[]
-	 */
-	private static function getReferencePreviewPrefToggle( User $user, PopupsContext $context ) {
-		$option = [
-			'type' => 'toggle',
-			'label-message' => 'popups-refpreview-user-preference-label',
-			'help-message' => 'popups-prefs-conflicting-gadgets-info',
-			'section' => self::PREVIEWS_PREFERENCES_SECTION
-		];
-
-		$isNavPopupsGadgetEnabled = $context->conflictsWithNavPopupsGadget( $user );
-		$isRefTooltipsGadgetEnabled = $context->conflictsWithRefTooltipsGadget( $user );
-
-		if ( $isNavPopupsGadgetEnabled && $isRefTooltipsGadgetEnabled ) {
-			$option[ 'disabled' ] = true;
-			$option[ 'help-message' ] = [ 'popups-prefs-reftooltips-and-navpopups-gadget-conflict-info',
-				'Special:Preferences#mw-prefsection-gadgets' ];
-		} elseif ( $isNavPopupsGadgetEnabled ) {
-			$option[ 'disabled' ] = true;
-			$option[ 'help-message' ] = [ 'popups-prefs-navpopups-gadget-conflict-info',
-				'Special:Preferences#mw-prefsection-gadgets' ];
-		} elseif ( $isRefTooltipsGadgetEnabled ) {
-			$option[ 'disabled' ] = true;
-			$option[ 'help-message' ] = [ 'popups-prefs-reftooltips-gadget-conflict-info',
-				'Special:Preferences#mw-prefsection-gadgets' ];
-		}
-
-		return [
-			PopupsContext::REFERENCE_PREVIEWS_PREFERENCE_NAME => $option
+			'popups' => $option
 		];
 	}
 
@@ -208,10 +153,7 @@ class PopupsHooks implements
 			return;
 		}
 
-		$user = $out->getUser();
-		if ( $this->popupsContext->shouldSendModuleToUser( $user ) ) {
-			$out->addModules( [ 'ext.popups' ] );
-		}
+		$out->addModules( [ 'ext.popups' ] );
 	}
 
 	/**
@@ -239,54 +181,15 @@ class PopupsHooks implements
 	 * the users settings. These variables end in an inline <script> in the documents head.
 	 *
 	 * Variables added:
-	 * * `wgPopupsReferencePreviews' - The server's notion of whether or not the reference
-	 *   previews should be enabled. Depending on the general setting done on the wiki.
 	 * * `wgPopupsConflictsWithNavPopupGadget' - The server's notion of whether or not the
 	 *   user has enabled conflicting Navigational Popups Gadget.
 	 * * `wgPopupsConflictsWithRefTooltipsGadget' - The server's notion of whether or not the
 	 *   user has enabled conflicting Reference Tooltips Gadget.
 	 *
 	 * @param array &$vars variables to be added into the output of OutputPage::headElement
-	 * @param \IContextSource $out OutputPage instance calling the hook
+	 * @param IContextSource $out OutputPage instance calling the hook
 	 */
 	public function onMakeGlobalVariablesScript( &$vars, $out ): void {
 		$vars['wgPopupsFlags'] = $this->popupsContext->getConfigBitmaskFromUser( $out->getUser() );
-	}
-
-	/**
-	 * Called whenever a user wants to reset their preferences.
-	 *
-	 * @param array &$defaultOptions
-	 */
-	public function onUserGetDefaultOptions( &$defaultOptions ) {
-		$default = $this->config->get( 'PopupsOptInDefaultState' );
-		$defaultOptions[PopupsContext::PREVIEWS_OPTIN_PREFERENCE_NAME] = $default;
-
-		if ( $this->config->get( 'PopupsReferencePreviews' ) ) {
-			$defaultOptions[PopupsContext::REFERENCE_PREVIEWS_PREFERENCE_NAME] = '1';
-		}
-	}
-
-	/**
-	 * Called one time when initializing a users preferences for a newly created account.
-	 *
-	 * @param User $user Newly created user object
-	 * @param bool $isAutoCreated
-	 */
-	public function onLocalUserCreated( $user, $isAutoCreated ) {
-		$default = $this->config->get( 'PopupsOptInStateForNewAccounts' );
-		$this->userOptionsManager->setOption(
-			$user,
-			PopupsContext::PREVIEWS_OPTIN_PREFERENCE_NAME,
-			$default
-		);
-
-		if ( $this->config->get( 'PopupsReferencePreviews' ) ) {
-			$this->userOptionsManager->setOption(
-				$user,
-				PopupsContext::REFERENCE_PREVIEWS_PREFERENCE_NAME,
-				$default
-			);
-		}
 	}
 }

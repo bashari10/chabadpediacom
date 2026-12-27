@@ -176,6 +176,7 @@ class PermissionManager {
 		'import',
 		'importupload',
 		'ipblock-exempt',
+		'logentryimport',
 		'managechangetags',
 		'markbotedits',
 		'mergehistory',
@@ -210,6 +211,7 @@ class PermissionManager {
 		'upload_by_url',
 		'userrights',
 		'userrights-interwiki',
+		'userrights-limited',
 		'viewmyprivateinfo',
 		'viewmywatchlist',
 		'viewsuppressed',
@@ -699,6 +701,7 @@ class PermissionManager {
 		// We avoid expensive display logic for quickUserCan's and such
 		if ( $short ) {
 			$status->fatal( 'badaccess-group0' );
+			return;
 		}
 
 		// TODO: it would be a good idea to replace the method below with something else like

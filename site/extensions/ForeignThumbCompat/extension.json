@@ -1,0 +1,11 @@
+{
+	"name": "ForeignThumbCompat",
+	"version": "1.0.0",
+	"author": [ "Chabadpedia" ],
+	"description": "Lets MediaWiki 1.43.15 get thumbnails from a foreign wiki whose API has no iiprop=thumburls (older than this release). Remove once chabadpedia.co.il is upgraded.",
+	"license-name": "GPL-2.0-or-later",
+	"type": "other",
+	"requires": { "MediaWiki": ">= 1.43.0" },
+	"AutoloadNamespaces": { "MediaWiki\\Extension\\ForeignThumbCompat\\": "src/" },
+	"manifest_version": 2
+}

@@ -11,13 +11,18 @@
 	"descriptionmsg": "oathauth-desc",
 	"type": "other",
 	"requires": {
-		"MediaWiki": ">= 1.42"
+		"MediaWiki": ">= 1.43"
 	},
 	"license-name": "GPL-2.0-or-later AND GPL-3.0-or-later",
 	"attributes": {
 		"OATHAuth": {
 			"Modules": {
-				"totp": "\\MediaWiki\\Extension\\OATHAuth\\Module\\TOTP::factory"
+				"totp": {
+					"class": "\\MediaWiki\\Extension\\OATHAuth\\Module\\TOTP",
+					"services": [
+						"OATHUserRepository"
+					]
+				}
 			}
 		}
 	},
@@ -101,9 +106,24 @@
 		}
 	},
 	"ResourceModules": {
-		"ext.oath.totp.showqrcode.styles": {
+		"ext.oath.styles": {
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
 			"styles": [
-				"totp/ext.oath.showqrcode.styles.css"
+				"totp/ext.oath.showqrcode.styles.less",
+				"recovery/ext.oauth.recovery.less"
+			],
+			"codexStyleOnly": "true",
+			"codexComponents": [
+				"CdxButton",
+				"CdxIcon"
+			]
+		},
+		"ext.oath": {
+			"packageFiles": [
+				"recovery/ext.oath.recovery.copy.js"
+			],
+			"messages": [
+				"oathauth-recoverycodes-copy-success"
 			]
 		}
 	},
@@ -116,7 +136,8 @@
 			"class": "\\MediaWiki\\Extension\\OATHAuth\\Special\\DisableOATHForUser",
 			"services": [
 				"OATHUserRepository",
-				"UserFactory"
+				"UserFactory",
+				"CentralIdLookup"
 			]
 		},
 		"OATHManage": {
@@ -130,7 +151,8 @@
 			"class": "\\MediaWiki\\Extension\\OATHAuth\\Special\\VerifyOATHForUser",
 			"services": [
 				"OATHUserRepository",
-				"UserFactory"
+				"UserFactory",
+				"CentralIdLookup"
 			]
 		}
 	},
@@ -168,7 +190,13 @@
 		"oath": "internal"
 	},
 	"APIModules": {
-		"oathvalidate": "\\MediaWiki\\Extension\\OATHAuth\\Api\\Module\\ApiOATHValidate"
+		"oathvalidate": {
+			"class": "\\MediaWiki\\Extension\\OATHAuth\\Api\\Module\\ApiOATHValidate",
+			"services": [
+				"OATHUserRepository",
+				"UserFactory"
+			]
+		}
 	},
 	"APIMetaModules": {
 		"oath": {
@@ -189,10 +217,29 @@
 				10,
 				60
 			]
+		},
+		"disableoath": {
+			"&can-bypass": false,
+			"user": [
+				5,
+				60
+			],
+			"user-global": [
+				5,
+				60
+			]
+		},
+		"verify-2fa": {
+			"&can-bypass": false,
+			"user": [
+				5,
+				60
+			],
+			"user-global": [
+				5,
+				60
+			]
 		}
-	},
-	"ReauthenticateTime": {
-		"oathauth-enable": 60
 	},
 	"load_composer_autoloader": true,
 	"LogTypes": [

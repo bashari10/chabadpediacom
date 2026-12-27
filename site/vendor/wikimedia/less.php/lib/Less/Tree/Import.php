@@ -1,4 +1,6 @@
 <?php
+declare( strict_types = 1 );
+
 /**
  * CSS `@import` node
  *
@@ -16,11 +18,17 @@
  */
 class Less_Tree_Import extends Less_Tree {
 
+	/** @var array<string,bool> */
 	public $options;
+	/** @var int */
 	public $index;
+	/** @var Less_Tree_Quoted|Less_Tree_Url */
 	public $path;
+	/** @var Less_Tree_Value */
 	public $features;
+	/** @var array|null */
 	public $currentFileInfo;
+	/** @var bool|null */
 	public $css;
 	/** @var bool|null This is populated by Less_ImportVisitor */
 	public $doSkip = false;
@@ -40,6 +48,7 @@ class Less_Tree_Import extends Less_Tree {
 		$this->index = $index;
 		$this->path = $path;
 		$this->features = $features;
+		$this->allowRoot = true;
 		$this->currentFileInfo = $currentFileInfo;
 
 		if ( isset( $this->options['less'] ) || $this->options['inline'] ) {
@@ -79,13 +88,13 @@ class Less_Tree_Import extends Less_Tree {
 		}
 	}
 
-	public function genCSS( $output ) {
+	public function genCSS( ?Less_Environment $context, $output ) {
 		if ( $this->css && !isset( $this->path->currentFileInfo["reference"] ) ) {
 			$output->add( '@import ', $this->currentFileInfo, $this->index );
-			$this->path->genCSS( $output );
+			$this->path->genCSS( $context, $output );
 			if ( $this->features ) {
 				$output->add( ' ' );
-				$this->features->genCSS( $output );
+				$this->features->genCSS( $context, $output );
 			}
 			$output->add( ';' );
 		}
@@ -124,7 +133,7 @@ class Less_Tree_Import extends Less_Tree {
 	public function compileForImport( $env ) {
 		$path = $this->path;
 		if ( $path instanceof Less_Tree_Url ) {
-			 $path = $path->value;
+			$path = $path->value;
 		}
 		return new self( $path->compile( $env ), $this->features, $this->options, $this->index, $this->currentFileInfo );
 	}
@@ -160,7 +169,9 @@ class Less_Tree_Import extends Less_Tree {
 		}
 
 		if ( $this->options['inline'] ) {
-			$contents = new Less_Tree_Anonymous( $this->root, 0,
+			$contents = new Less_Tree_Anonymous(
+				$this->root,
+				0,
 				[
 					'filename' => $this->importedFilename,
 					'reference' => $this->currentFileInfo['reference'] ?? null,

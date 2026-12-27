@@ -3,6 +3,7 @@
 use MediaWiki\Content\ValidationParams;
 use MediaWiki\Extension\TemplateStyles\TemplateStylesContent;
 use MediaWiki\Extension\TemplateStyles\TemplateStylesContentHandler;
+use MediaWiki\Message\Message;
 use MediaWiki\Page\PageIdentity;
 use MediaWiki\Page\PageIdentityValue;
 use MediaWiki\Status\Status;
@@ -189,8 +190,8 @@ class TemplateStylesContentHandlerTest extends MediaWikiLangTestCase {
 	 * @param int|null $size
 	 */
 	public function testSizeLimit( TemplateStylesContent $content, StatusValue $expectedStatus, $size = null ) {
-		$this->setMwGlobals( [
-			'wgTemplateStylesMaxStylesheetSize' => $size,
+		$this->overrideConfigValues( [
+			'TemplateStylesMaxStylesheetSize' => $size,
 		] );
 
 		$contentHandler = new TemplateStylesContentHandler( $content->getModel() );

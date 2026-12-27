@@ -270,12 +270,23 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 
 	QUnit.test( 'messageBox', ( assert ) => {
 		const message = util.messageBox( 'test' );
+		assert.strictEqual( message.querySelector( '.cdx-message__content' ).textContent, 'test' );
+		assert.strictEqual( message.getAttribute( 'aria-live' ), 'polite' );
+		assert.false( message.hasAttribute( 'role' ) );
+
 		const errSpan = document.createElement( 'span' );
 		errSpan.textContent = 'error';
 		const errorMessage = util.messageBox( errSpan, 'error' );
-		assert.strictEqual( message.querySelector( '.cdx-message__content' ).textContent, 'test' );
 		assert.strictEqual( errorMessage.querySelector( '.cdx-message__content span' ).textContent, 'error' );
+		assert.strictEqual( errorMessage.getAttribute( 'role' ), 'alert' );
+		assert.false( errorMessage.hasAttribute( 'aria-live' ) );
 		assert.true( errorMessage.classList.contains( 'cdx-message--error' ) );
+
+		const fragment = document.createDocumentFragment();
+		fragment.appendChild( document.createTextNode( 'hello ' ) );
+		fragment.appendChild( document.createTextNode( 'world!' ) );
+		const warningMessage = util.messageBox( fragment, 'error' );
+		assert.strictEqual( warningMessage.querySelector( '.cdx-message__content' ).textContent, 'hello world!' );
 	} );
 
 	QUnit.test( 'addPortlet does not append to DOM if no `before` is provided', ( assert ) => {
@@ -545,15 +556,32 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 			width: 100,
 			resizedUrl: '/wiki/images/thumb/1/10/Little_Bobby%22%3B_Tables-100px-file.jpg/qlow-1000px-Little_Bobby%22%3B_Tables-100px-file.jpg'
 		},
-
-		'Commons thumbnail': {
+		'Commons SVG thumbnail': {
 			url: '//upload.wikimedia.org/wikipedia/commons/thumb/8/80/Wikipedia-logo-v2.svg/150px-Wikipedia-logo-v2.svg.png',
 			name: 'Wikipedia-logo-v2.svg',
 			width: 150,
 			resizedUrl: '//upload.wikimedia.org/wikipedia/commons/thumb/8/80/Wikipedia-logo-v2.svg/1000px-Wikipedia-logo-v2.svg.png'
 		},
-		'Full image': {
-			url: '/wiki/images/9/91/Anticlockwise_heliotrope%27s.jpg',
+		'Commons SVG thumbnail with shortened path': {
+			url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Example.svg/500px-thumbnail.svg.png',
+			name: 'Example.svg',
+			width: 500,
+			resizedUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Example.svg/1000px-thumbnail.svg.png'
+		},
+		'Commons video thumbnail': {
+			url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Big_Buck_Bunny_4K.webm/500px--Big_Buck_Bunny_4K.webm.jpg',
+			name: 'Big Buck Bunny 4K.webm',
+			width: 500,
+			resizedUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Big_Buck_Bunny_4K.webm/1000px--Big_Buck_Bunny_4K.webm.jpg'
+		},
+		'Commons video thumbnail with shortened path': {
+			url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/2021-06-14_20_35_53_Slow-motion_video_of_cloud-to-cloud_lightning_within_cumulonimbus_clouds_viewed_from_Tranquility_Court_in_the_Franklin_Farm_section_of_Oak_Hill%2C_Fairfax_County%2C_Virginia.webm/500px--thumbnail.webm.jpg',
+			name: '2021-06-14 20 35 53 Slow-motion video of cloud-to-cloud lightning within cumulonimbus clouds viewed from Tranquility Court in the Franklin Farm section of Oak Hill, Fairfax County, Virginia.webm',
+			width: 500,
+			resizedUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/2021-06-14_20_35_53_Slow-motion_video_of_cloud-to-cloud_lightning_within_cumulonimbus_clouds_viewed_from_Tranquility_Court_in_the_Franklin_Farm_section_of_Oak_Hill%2C_Fairfax_County%2C_Virginia.webm/1000px--thumbnail.webm.jpg'
+		},
+		'Original file': {
+			url: '/w/images/9/91/Anticlockwise_heliotrope%27s.jpg',
 			name: 'Anticlockwise heliotrope\'s.jpg',
 			width: null
 		},
@@ -575,20 +603,20 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 			width: 180,
 			resizedUrl: 'http://localhost/thumb.php?f=Stuffless_Figaro%27s.jpg&width=1000'
 		},
-		'Commons unhashed thumbnail': {
+		'Unhashed thumbnail': {
 			url: '/wikipedia/commons/thumb/Wikipedia-logo-v2.svg/150px-Wikipedia-logo-v2.svg.png',
 			name: 'Wikipedia-logo-v2.svg',
 			width: 150,
 			resizedUrl: '/wikipedia/commons/thumb/Wikipedia-logo-v2.svg/1000px-Wikipedia-logo-v2.svg.png'
 		},
-		'Commons unhashed thumbnail with complex thumbnail parameters': {
+		'Unhashed thumbnail with complex thumbnail parameters': {
 			url: '/wikipedia/commons/thumb/Wikipedia-logo-v2.svg/langde-150px-Wikipedia-logo-v2.svg.png',
 			name: 'Wikipedia-logo-v2.svg',
 			width: 150,
 			resizedUrl: '/wikipedia/commons/thumb/Wikipedia-logo-v2.svg/langde-1000px-Wikipedia-logo-v2.svg.png'
 		},
 		'Unhashed local file': {
-			url: '/wiki/images/Anticlockwise_heliotrope%27s.jpg',
+			url: '/w/images/Anticlockwise_heliotrope%27s.jpg',
 			name: 'Anticlockwise heliotrope\'s.jpg',
 			width: null
 		},
@@ -621,6 +649,11 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 		} else {
 			assert.strictEqual( data.resizeUrl, null, 'resizeUrl is not set' );
 		}
+
+		if ( !thisCase.url.includes( '?' ) ) {
+			const dataWithParams = mw.util.parseImageUrl( thisCase.url + '?foo=bar' );
+			assert.strictEqual( dataWithParams.name, thisCase.name, 'file name (with added query parameters)' );
+		}
 	} );
 
 	QUnit.test( 'parseImageUrl [no dynamic thumbnail generation]', function ( assert ) {
@@ -631,6 +664,48 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 
 		assert.strictEqual( typeof resizeUrl, 'function', 'resizeUrl is set' );
 		assert.strictEqual( resizeUrl( 500 ), '/w?title=Special:Redirect/file/Princess_Alexandra_of_Denmark_(later_Queen_Alexandra,_wife_of_Edward_VII)_with_her_two_eldest_sons,_Prince_Albert_Victor_(Eddy)_and_George_Frederick_Ernest_Albert_(later_George_V).jpg&width=500', 'Resized URL is correct' );
+	} );
+
+	QUnit.test.each( 'adjustThumbWidthForSteps', {
+		'unchanged when disabled': {
+			enabled: false,
+			originalWidth: 500,
+			thumbWidth: 52,
+			expected: 52
+		},
+		'round up': {
+			enabled: true,
+			originalWidth: 500,
+			thumbWidth: 52,
+			expected: 100
+		},
+		'original width when first step beyond original width': {
+			enabled: true,
+			originalWidth: 90,
+			thumbWidth: 52,
+			expected: 90
+		},
+		'original width when no other step between requested & original width': {
+			enabled: true,
+			originalWidth: 180,
+			thumbWidth: 130,
+			expected: 180
+		},
+		'unchanged when beyond available steps': {
+			enabled: true,
+			originalWidth: 500,
+			thumbWidth: 252,
+			expected: 252
+		}
+	}, ( assert, data ) => {
+		// See also server-side logic test for File::adjustThumbWidthForSteps in FileTest.php
+		mw.util.setOptionsForTest( {
+			ThumbnailSteps: [ 100, 200 ],
+			ThumbnailStepsRatio: data.enabled ? 1 : 0
+		} );
+
+		const actual = mw.util.adjustThumbWidthForSteps( data.thumbWidth, data.originalWidth );
+		assert.strictEqual( actual, data.expected );
 	} );
 
 	QUnit.test( 'escapeRegExp [normal]', ( assert ) => {

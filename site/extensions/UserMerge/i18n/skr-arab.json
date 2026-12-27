@@ -1,8 +1,39 @@
 {
 	"@metadata": {
 		"authors": [
-			"Saraiki"
+			"Saraiki",
+			"Tauqeerkhansurani"
 		]
 	},
-	"usermerge-merge-linkoncontribs": "{{GENDER:$1|ورتݨ آلا}} ضم کرو"
+	"usermerge": "ورتوواں کوں رلاؤ اتے حذف کرو",
+	"usermerge-desc": "[[Special:UserMerge|ہک ورتُو دے حوالے ٻئے ورتُو نال رلیندا ہے]] وکی ڈیٹا بیس وچ - رلاوݨ دے بعد پراݨے ورتُو وی حذف کر ݙیسی۔ ایندے کیتے ''usermerge'' حقوق لوڑیندے ہن",
+	"usermerge-badnewuser": "نواں ورتُو ناں غلط ہے۔",
+	"usermerge-badolduser": "پراݨا ورتُو ناں غلط ہے۔",
+	"usermerge-nonewuser": "نواں ورتُو ناں خالی ہے۔ \"{{GENDER:$1|$1}}\" وچ رلاوݨ فرض کیتا ویندا ہے۔<br /> قبول کرݨ کیتے \"{{int:usermerge-submit}}\" تے کلک کرو۔",
+	"usermerge-noolduser": "پراݨا ورتُو ناں خالی ہے۔",
+	"usermerge-same-old-and-new-user": "پراݨے اتے نویں ورتُو ناں وکھرے ہووݨے چاہیدن۔",
+	"usermerge-fieldset": "رلاوݨ آلے ورتُو ناں",
+	"usermerge-olduser": "پراݨا ورتُو (جتھوں رلاوݨا ہے):",
+	"usermerge-newuser": "نواں ورتُو (جتھاں رلاوݨا ہے):",
+	"usermerge-deleteolduser": "پراݨا ورتُو حذف کرو",
+	"usermerge-submit": "ورتُو رلاؤ",
+	"usermerge-merge-linkoncontribs": "{{GENDER:$1|ورتݨ آلا}} ضم کرو",
+	"usermerge-delete-linkoncontribs": "{{GENDER:$1|ورتُو}} حذف کرو",
+	"usermerge-badtoken": "ترمیم ٹوکن غلط ہے۔",
+	"usermerge-userdeleted": "$1 ($2) حذف کر ݙتا ڳیا ہے۔",
+	"usermerge-success": "$1 ($2) توں $3 ($4) وچ رلاوݨ مکمل ہے۔",
+	"usermerge-logpage": "ورتُو رلاوݨ لاگ",
+	"usermerge-logpagetext": "ایہ ورتُو رلاوݨ کارروائیاں دا لاگ ہے۔",
+	"usermerge-noselfdelete": "تساں {{GENDER:$1|اپݨے آپ}} کوں حذف یا آپ توں رلا کائنی سڳدے!",
+	"usermerge-protectedgroup": "{{GENDER:$1|ورتُو}} توں رلاوݨ ممکن کائنی: ورتُو محفوظ گروپ وچ ہے۔",
+	"right-usermerge": "ورتن آلے رلاوو",
+	"action-usermerge": "ورتن آلے رلاؤ",
+	"usermerge-autopagedelete": "ورتوواں کوں رلیندے ہوئے ورقہ خودکار طور تے حذف تھیا",
+	"usermerge-page-unmoved": "ورقہ $1 کوں $2 تے منتقل کائنی کیتا ونڄ سڳیا۔",
+	"usermerge-move-log": "کھاتہ \"$1\" کوں \"[[User:$2|$2]]\" وچ رلیندے ہوئے ورقہ خودکار طور تے منتقل تھیا",
+	"logentry-usermerge-mergeuser": "$1 ورتن آلا کھاتہ \"$4\" ($5) {{GENDER:$8|$6}} ($7) وچ {{GENDER:$2|رلایا}}",
+	"logentry-usermerge-deleteuser": "$1 ورتن آلا کھاتہ \"$4\" ($5) {{GENDER:$2|مٹایا}}",
+	"log-action-filter-usermerge": "عمل دی قسم:",
+	"log-action-filter-usermerge-mergeuser": "ورتن آلا کھاتہ رلاوݨ",
+	"log-action-filter-usermerge-deleteuser": "ورتن آلا کھاتہ مٹاوݨ"
 }

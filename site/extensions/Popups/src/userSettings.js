@@ -2,12 +2,7 @@ import { previewTypes } from './preview/model';
 
 /**
  * @module userSettings
- */
-
-/**
- * @interface UserSettings
- *
- * @global
+ * @private
  */
 
 const PAGE_PREVIEWS_ENABLED_KEY = 'mwe-popups-enabled',

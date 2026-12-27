@@ -4,6 +4,7 @@ namespace MediaWiki\CheckUser\Tests\Integration\Logging;
 
 use LogFormatterTestCase;
 use MediaWiki\CheckUser\Logging\TemporaryAccountLogger;
+use MediaWiki\Extension\AbuseFilter\ProtectedVarsAccessLogger;
 
 /**
  * @group CheckUser
@@ -17,7 +18,7 @@ class TemporaryAccountLogFormatterTest extends LogFormatterTestCase {
 				'row' => [
 					'type' => 'checkuser-temporary-account',
 					'action' => TemporaryAccountLogger::ACTION_CHANGE_ACCESS,
-					'user_text' => 'Sysop',
+					'user_text' => 'Sysop', 'title' => 'Sysop', 'namespace' => NS_USER,
 					'params' => [
 						'4::changeType' => TemporaryAccountLogger::ACTION_ACCESS_ENABLED,
 					],
@@ -33,7 +34,7 @@ class TemporaryAccountLogFormatterTest extends LogFormatterTestCase {
 				'row' => [
 					'type' => 'checkuser-temporary-account',
 					'action' => TemporaryAccountLogger::ACTION_CHANGE_ACCESS,
-					'user_text' => 'Sysop',
+					'user_text' => 'Sysop', 'title' => 'Sysop', 'namespace' => NS_USER,
 					'params' => [
 						'4::changeType' => TemporaryAccountLogger::ACTION_ACCESS_DISABLED,
 					],
@@ -45,6 +46,42 @@ class TemporaryAccountLogFormatterTest extends LogFormatterTestCase {
 					],
 				],
 			],
+			'View IPs' => [
+				'row' => [
+					'type' => 'checkuser-temporary-account',
+					'action' => TemporaryAccountLogger::ACTION_VIEW_IPS,
+					'user_text' => 'Sysop', 'title' => '~2024-01', 'namespace' => NS_USER,
+					'params' => [],
+				],
+				'extra' => [
+					'text' => 'Sysop viewed IP addresses for ~2024-01',
+					'api' => [],
+				],
+			],
+			'View temporary accounts on a IP' => [
+				'row' => [
+					'type' => 'checkuser-temporary-account',
+					'action' => TemporaryAccountLogger::ACTION_VIEW_TEMPORARY_ACCOUNTS_ON_IP,
+					'user_text' => 'Sysop', 'title' => '1.2.3.4', 'namespace' => NS_USER,
+					'params' => [],
+				],
+				'extra' => [
+					'text' => 'Sysop viewed temporary accounts on 1.2.3.4',
+					'api' => [],
+				],
+			],
+			'View temporary accounts on a IP range' => [
+				'row' => [
+					'type' => 'checkuser-temporary-account',
+					'action' => TemporaryAccountLogger::ACTION_VIEW_TEMPORARY_ACCOUNTS_ON_IP,
+					'user_text' => 'Sysop', 'title' => '1.2.3.0/24', 'namespace' => NS_USER,
+					'params' => [],
+				],
+				'extra' => [
+					'text' => 'Sysop viewed temporary accounts on 1.2.3.0/24',
+					'api' => [],
+				],
+			],
 		];
 	}
 
@@ -54,5 +91,29 @@ class TemporaryAccountLogFormatterTest extends LogFormatterTestCase {
 	public function testLogDatabaseRows( $row, $extra ): void {
 		$this->setGroupPermissions( 'sysop', 'checkuser-temporary-account-log', true );
 		$this->doTestLogFormatter( $row, $extra, 'sysop' );
+	}
+
+	/** @dataProvider provideLogDatabaseRowsWhenAbuseFilterInstalled */
+	public function testLogDatabaseRowsWhenAbuseFilterInstalled( $rowCallback, $extra ): void {
+		$this->markTestSkippedIfExtensionNotLoaded( 'Abuse Filter' );
+		$this->setGroupPermissions( 'sysop', 'checkuser-temporary-account-log', true );
+		$this->doTestLogFormatter( $rowCallback(), $extra, 'sysop' );
+	}
+
+	public static function provideLogDatabaseRowsWhenAbuseFilterInstalled() {
+		return [
+			'AbuseFilter external log - view protected variables' => [
+				'rowCallback' => static fn () => [
+					'type' => 'checkuser-temporary-account',
+					'action' => 'af-' . ProtectedVarsAccessLogger::ACTION_VIEW_PROTECTED_VARIABLE_VALUE,
+					'user_text' => 'Sysop', 'title' => '1.2.3.0/24', 'namespace' => NS_USER,
+					'params' => [],
+				],
+				'extra' => [
+					'text' => 'Sysop viewed protected variables associated with 1.2.3.0/24',
+					'api' => [],
+				],
+			],
+		];
 	}
 }

@@ -2,6 +2,8 @@
 
 namespace MediaWiki\Tests\Api;
 
+use LogEntryBase;
+use MediaWiki\Api\ApiUsageException;
 use MediaWiki\Block\DatabaseBlock;
 use MediaWiki\Block\Restriction\ActionRestriction;
 use MediaWiki\Block\Restriction\NamespaceRestriction;
@@ -13,6 +15,7 @@ use MediaWiki\Tests\Unit\Permissions\MockAuthorityTrait;
 use MediaWiki\User\User;
 use MediaWiki\User\UserRigorOptions;
 use MediaWiki\Utils\MWTimestamp;
+use Wikimedia\Rdbms\SelectQueryBuilder;
 
 /**
  * @group API
@@ -205,6 +208,20 @@ class ApiBlockTest extends ApiTestCase {
 			->where( [ 'bl_id' => $res[0]['block']['id'] ] )
 			->caller( __METHOD__ )->fetchField();
 		$this->assertSame( (int)wfTimestamp( TS_UNIX, $expiry ), $fakeTime + 86400 );
+
+		// Check log format (T248196)
+		$blob = $this->newSelectQueryBuilder()
+			->select( 'log_params' )
+			->from( 'logging' )
+			->where( [
+				'log_action' => 'block',
+				'log_type' => 'block'
+			] )
+			->orderBy( 'log_timestamp', SelectQueryBuilder::SORT_DESC )
+			->caller( __METHOD__ )
+			->fetchField();
+		$params = LogEntryBase::extractParams( $blob, 'block/block' );
+		$this->assertSame( '1 day', $params['5::duration'] );
 	}
 
 	public function testBlockWithInvalidExpiry() {
@@ -343,5 +360,73 @@ class ApiBlockTest extends ApiTestCase {
 
 		$this->assertArrayHasKey( 'userID', $blockResult );
 		$this->assertSame( $userId, $blockResult['userID'] );
+	}
+
+	/**
+	 * Test that attempting to block a hidden user by user=#<id>
+	 * without 'hideuser' right does not leak the hidden username in 'alreadyblocked'.
+	 */
+	public function testBlock_hiddenUserId_withoutHideuser() {
+		$hiddenUser = $this->getMutableTestUser()->getUser();
+		$sysop = $this->getTestSysop()->getUser();
+
+		// Apply initial block hiding the user
+		$block = new DatabaseBlock( [
+			'expiry' => 'infinity',
+			'hideName' => true,
+		] );
+		$block->setTarget( $hiddenUser );
+		$block->setBlocker( $sysop );
+		$this->blockStore->insertBlock( $block );
+
+		// Admin without 'hideuser'
+		$adminWithoutHideuser = $this->getMutableTestUser( [ 'sysop' ] )->getUser();
+		$this->setGroupPermissions( 'sysop', 'hideuser', false );
+
+		try {
+			$this->doApiRequestWithToken( [
+				'action' => 'block',
+				'user' => '#' . $hiddenUser->getId(),
+				'reason' => 'Testing user=#id without hideuser',
+			], null, $adminWithoutHideuser );
+			$this->fail( 'Expected ApiUsageException was not thrown' );
+		} catch ( ApiUsageException $e ) {
+			$this->assertApiErrorCode( 'nosuchuser', $e );
+			$this->assertStringNotContainsString( $hiddenUser->getName(), $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Test that attempting to block a hidden user by userid=<id>
+	 * without 'hideuser' right does not leak the hidden username in 'alreadyblocked'.
+	 */
+	public function testBlock_hiddenUser_byUserid_withoutHideuser() {
+		$hiddenUser = $this->getMutableTestUser()->getUser();
+		$sysop = $this->getTestSysop()->getUser();
+
+		// Apply initial block hiding the user
+		$block = new DatabaseBlock( [
+			'expiry' => 'infinity',
+			'hideName' => true,
+		] );
+		$block->setTarget( $hiddenUser );
+		$block->setBlocker( $sysop );
+		$this->blockStore->insertBlock( $block );
+
+		// Admin without 'hideuser'
+		$adminWithoutHideuser = $this->getMutableTestUser( [ 'sysop' ] )->getUser();
+		$this->setGroupPermissions( 'sysop', 'hideuser', false );
+
+		try {
+			$this->doApiRequestWithToken( [
+				'action' => 'block',
+				'userid' => $hiddenUser->getId(),
+				'reason' => 'Testing userid without hideuser',
+			], null, $adminWithoutHideuser );
+			$this->fail( 'Expected ApiUsageException was not thrown' );
+		} catch ( ApiUsageException $e ) {
+			$this->assertApiErrorCode( 'nosuchuserid', $e );
+			$this->assertStringNotContainsString( $hiddenUser->getName(), $e->getMessage() );
+		}
 	}
 }

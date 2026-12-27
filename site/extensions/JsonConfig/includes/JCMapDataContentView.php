@@ -1,12 +1,12 @@
 <?php
 namespace JsonConfig;
 
-use ExtensionRegistry;
-use FormatJson;
+use MediaWiki\Json\FormatJson;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\PageReference;
+use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutput;
-use ParserOptions;
+use MediaWiki\Registration\ExtensionRegistry;
 
 /**
  * @package JsonConfig
@@ -68,10 +68,16 @@ EOT;
 				) {
 					$text = "<syntaxhighlight lang=json>\n$jsonText\n</syntaxhighlight>";
 				} else {
-					$text = "<pre>\n$jsonText\n</pre>";
+					$text = "<pre dir=ltr>\n$jsonText\n</pre>";
 				}
 			}
 			$output = $parser->parse( $text, $page, $options, true, true, $revId );
+		}
+
+		// avoid that $output->getRawText() throws down the line if there's errors in the JSON validation and
+		// $localizedData is null
+		if ( !$output->hasText() ) {
+			$output->setRawText( '' );
 		}
 
 		return $content->renderDescription( $options->getUserLangObj() ) . '<br>' .

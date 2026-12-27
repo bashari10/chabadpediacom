@@ -9,8 +9,14 @@ use MediaWiki\CheckUser\Services\UserAgentClientHintsFormatter;
 use MediaWiki\CheckUser\Services\UserAgentClientHintsManager;
 use MediaWiki\CheckUser\Tests\CheckUserClientHintsCommonTraitTest;
 use MediaWiki\CheckUser\Tests\Integration\CheckUser\Pagers\Mocks\MockTemplateParser;
+use MediaWiki\Config\ConfigException;
 use MediaWiki\Context\RequestContext;
+use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
+use MediaWiki\Registration\ExtensionRegistry;
+use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\User\UserIdentityValue;
+use MediaWiki\WikiMap\WikiMap;
+use Wikimedia\Rdbms\FakeResultWrapper;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
@@ -250,7 +256,7 @@ class CheckUserGetUsersPagerTest extends CheckUserPagerTestBase {
 		];
 		$objectUnderTest->displayClientHints = false;
 		$expectedTemplateParams = [
-			'canPerformBlocks' => $canPerformBlocks,
+			'canPerformBlocksOrLocks' => $canPerformBlocks,
 			'userText' => '127.0.0.1',
 			'editCount' => 1,
 			'agentsList' => [ 'Testing user agent' ]
@@ -288,6 +294,64 @@ class CheckUserGetUsersPagerTest extends CheckUserPagerTestBase {
 		];
 	}
 
+	public function testFormatUserRowWhenGlobalBlockingLinkPresent() {
+		$this->markTestSkippedIfExtensionNotLoaded( 'GlobalBlocking' );
+
+		$this->overrideConfigValue(
+			'CheckUserGBtoollink',
+			[ 'centralDB' => WikiMap::getCurrentWikiId(), 'groups' => [ 'steward' ] ]
+		);
+		$objectUnderTest = $this->setUpObject();
+
+		// Set the user who is viewing the row to have the rights to globally block (i.e. steward group).
+		$testUser = $this->getTestUser( [ 'checkuser', 'steward' ] )->getUser();
+		RequestContext::getMain()->setUser( $testUser );
+		if ( ExtensionRegistry::getInstance()->isLoaded( 'CentralAuth' ) ) {
+			// If CentralAuth is loaded, we need to also set the CentralUser to have the steward group globally
+			// for the test to work.
+			$centralAuthUser = CentralAuthUser::getInstanceByName( $testUser->getName() );
+			$centralAuthUser->addToGlobalGroup( 'steward' );
+		}
+		$this->setUserLang( 'qqx' );
+
+		$testUser = $this->getTestUser()->getUserIdentity();
+		$objectUnderTest->templateParser = new MockTemplateParser();
+		$objectUnderTest->userSets = [
+			'first' => [ $testUser->getName() => "20240405060708" ],
+			'last' => [ $testUser->getName() => "20240405060709" ],
+			'edits' => [ $testUser->getName() => 123 ],
+			'ids' => [ $testUser->getName() => $testUser->getId() ],
+			'infosets' => [ $testUser->getName() => [ [ '127.0.0.1', null ] ] ],
+			'agentsets' => [ $testUser->getName() => [ 'Testing user agent' ] ],
+			'clienthints' => [ $testUser->getName() => new ClientHintsReferenceIds( [
+				UserAgentClientHintsManager::IDENTIFIER_CU_CHANGES => [ 1 ],
+			] ) ],
+		];
+		$objectUnderTest->clientHintsLookupResults = new ClientHintsLookupResults( [], [] );
+		$objectUnderTest->displayClientHints = true;
+		$objectUnderTest->formatUserRow( $testUser->getName() );
+		// Expect that a globalBlockLink template parameter has been added and that is contains the expected link.
+		$this->assertNotNull(
+			$objectUnderTest->templateParser->lastCalledWith,
+			'The template parser was not called by ::formatUserRow.'
+		);
+		$this->assertArrayHasKey(
+			'globalBlockLink',
+			$objectUnderTest->templateParser->lastCalledWith[1],
+			'The global block link was not added to the template parameters.'
+		);
+		$this->assertStringContainsString(
+			'(globalblocking-block-submit',
+			$objectUnderTest->templateParser->lastCalledWith[1]['globalBlockLink'],
+			'The global block link does not contain the expected link title property'
+		);
+		$this->assertStringContainsString(
+			'Special:GlobalBlock',
+			$objectUnderTest->templateParser->lastCalledWith[1]['globalBlockLink'],
+			'The global blocking special page was not present inside the global block link'
+		);
+	}
+
 	/** @dataProvider provideGetQueryInfo */
 	public function testGetQueryInfo( $xfor, $table, $expectedQueryInfo ) {
 		$this->overrideConfigValue( 'CheckUserCIDRLimit', [ 'IPv4' => 16, 'IPv6' => 19 ] );
@@ -310,7 +374,7 @@ class CheckUserGetUsersPagerTest extends CheckUserPagerTestBase {
 				// added by ::getQueryInfo and not the info added by the table specific methods).
 				[
 					'tables' => [ 'cu_changes' ],
-					'conds' => [ 'cuc_only_for_read_old' => 0 ],
+					'conds' => [],
 					'options' => [ 'USE INDEX' => [ 'cu_changes' => 'cuc_ip_hex_time' ] ],
 					// Verify that fields and join_conds set as arrays, but we are not testing their values.
 					'fields' => [], 'join_conds' => [],
@@ -338,7 +402,7 @@ class CheckUserGetUsersPagerTest extends CheckUserPagerTestBase {
 				true, 'cu_changes',
 				[
 					'tables' => [ 'cu_changes' ],
-					'conds' => [ 'cuc_only_for_read_old' => 0 ],
+					'conds' => [],
 					'options' => [ 'USE INDEX' => [ 'cu_changes' => 'cuc_xff_hex_time' ] ],
 					'fields' => [], 'join_conds' => [],
 				]
@@ -356,5 +420,45 @@ class CheckUserGetUsersPagerTest extends CheckUserPagerTestBase {
 			'user' => 0,
 			'user_text' => '127.0.0.1',
 		];
+	}
+
+	public function testGetEndBodyThrowsIfCentralAuthMissingButCheckUserCAMultiLockSet() {
+		// Define $wgCheckUserCAMultiLockSet to anything other than false
+		$this->overrideConfigValue( 'CheckUserCAMultiLock', [] );
+		// Get the object under test and set the extensionRegistry to return false for 'CentralAuth'.
+		$objectUnderTest = $this->setUpObject();
+		$mockExtensionRegistry = $this->createMock( ExtensionRegistry::class );
+		$mockExtensionRegistry->method( 'isLoaded' )->with( 'CentralAuth' )->willReturn( false );
+		$objectUnderTest->extensionRegistry = $mockExtensionRegistry;
+		$objectUnderTest->mResult = new FakeResultWrapper( [] );
+		// Call ::shouldShowBlockFieldset and expect an exception.
+		$this->expectException( ConfigException::class );
+		$objectUnderTest->getEndBody();
+	}
+
+	public function testGetEndBodyWhenUserMissingBlockAndLockRights() {
+		$objectUnderTest = $this->setUpObject();
+		// Add one fake result row to the mResult in the object under test.
+		$objectUnderTest->mResult = new FakeResultWrapper( [ [ 'test' ] ] );
+		// Assert that the block fieldset is not added
+		$this->assertStringNotContainsString( 'mw-checkuser-massblock', $objectUnderTest->getEndBody() );
+	}
+
+	public function testGetEndBodyWhenUserHasLocalBlockRights() {
+		$objectUnderTest = $this->setUpObject( null, null, [ 'checkuser', 'sysop' ] );
+		// Set the user language to qqx to find message keys in the HTML
+		$this->setUserLang( 'qqx' );
+		// We need to set a title for the RequestContext for HTMLForm.
+		RequestContext::getMain()->setTitle( SpecialPage::getTitleFor( 'CheckUser' ) );
+		// Add one fake result row to the mResult in the object under test.
+		$objectUnderTest->mResult = new FakeResultWrapper( [] );
+		$html = $objectUnderTest->getEndBody();
+		// Assert that the block fieldset is added
+		$this->assertStringContainsString( 'mw-checkuser-massblock', $html );
+		// Assert that the fieldset is as expected (contains description, title, and buttons).
+		$this->assertStringContainsString( '(checkuser-massblock-text', $html );
+		$this->assertStringContainsString( '(checkuser-massblock', $html );
+		$this->assertStringContainsString( '(checkuser-massblock-commit-accounts', $html );
+		$this->assertStringContainsString( '(checkuser-massblock-commit-ips', $html );
 	}
 }

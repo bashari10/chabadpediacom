@@ -17,7 +17,8 @@
 			"Urhixidur",
 			"Vlad5250",
 			"아라",
-			"Juwan"
+			"Juwan",
+			"Nintendofan885"
 		]
 	},
 	"sunday": "Sundai",
@@ -234,7 +235,7 @@
 	"directorycreateerror": "Dät Ferteeknis „$1“ kuude nit anlaid wäide.",
 	"filenotfound": "Kuude Doatäi \"$1\" nit fiende.",
 	"unexpected": "Uunferwachteden Wäid: „$1“=„$2“.",
-	"formerror": "<b style=\"color: #cc0000;\">Failer: Do Iengoawen konne nit feroarbaided wäide.</b>",
+	"formerror": "Failer: Do Iengoawen konne nit feroarbaided wäide.",
 	"badarticleerror": "Disse Honnelenge kon ap disse Siede nit moaked wäide.",
 	"cannotdelete": "Ju Siede od Doatäi \"$1\" kon nit läsked wäide.\nFielicht is ju al fon uurswál läsked wuuden.",
 	"cannotdelete-title": "Siede \"$1\" kon nit läsked wäide",
@@ -776,7 +777,6 @@
 	"minoreditletter": "L",
 	"newpageletter": "Näi",
 	"boteditletter": "B",
-	"rc-change-size": "$1",
 	"newsectionsummary": "Näie Apsats /* $1 */",
 	"recentchangeslinked": "Annerengen an ferlinkede Sieden",
 	"recentchangeslinked-feed": "Annerengen an ferlinkede Sieden",
@@ -903,7 +903,7 @@
 	"license-header": "Lizenz",
 	"nolicense": "naan Foaruutwoal",
 	"license-nopreview": "(der is neen Foarskau ferföigboar)",
-	"upload_source_url": " (gultige, eepentelk tougongelke URL)",
+	"upload_source_url": "(gultige, eepentelk tougongelke URL)",
 	"upload_source_file": " (ne Doatäi ap Jou Computer)",
 	"listfiles-summary": "Disse Spezialsiede liestet aal hoochleedene Doatäie ap. \nSofier ätter n bestimden Benutser sieuwed wäd, wäide bloot do Doatäie wiesd, bie doo hie ju laäste Version hoochleeden häd.",
 	"imgfile": "Doatäi",
@@ -1718,7 +1718,6 @@
 	"confirmemail_sendfailed": "{{SITENAME}} kuud ju Bestäätigengs-E-Mail nit an die ferseende.\nWröich ju E-Mail-Adresse ap uungultige Teekene.\n\nTouräächmäldenge fon dän Mailserver: $1",
 	"confirmemail_invalid": "Uungultigen Bestäätigengscode. Eventuell is die Code al wier uungultich wuuden.",
 	"confirmemail_needlogin": "Du moast die $1, uum dien E-Mail-Adresse tou bestäätigjen.",
-	"confirmemail_success": "Dien E-Mail-Adresse wuude mäd Ärfoulch bestäätiged. Du koast die nu [[Special:UserLogin|ienlogje]].",
 	"confirmemail_loggedin": "Dien E-Mail-Adresse wuude mäd Ärfoulch bestäätiged.",
 	"confirmemail_subject": "[{{SITENAME}}] - Bestäätigenge fon ju E-Mail-Adresse",
 	"confirmemail_body": "Moin,\n\nwäl mäd ju IP-Adresse $1, woarskienelk du sälwen, häd dät Benutserkonto \"$2\" in {{SITENAME}} registrierd.\n\nUum ju E-Mail-Funktion foar {{SITENAME}} (wier) tou aktivierjen un uum tou bestäätigjen, dät dit Benutserkonto wuddelk tou dien E-Mail-Adresse un deermäd tou die heert, eepenje ju foulgjende Web-Adresse:\n\n$3\n\nSkuul ju foarstoundende Adresse in dien E-Mail-Program uur moorere Riegen gunge, moast du ju eventuell mäd de Hounde in ju Adressriege fon din Web-Browser ienföigje.\n\nWan du dät naamde Benutserkonto *nit* registrierd hääst, foulgje dissen Link, uum dän Bestäätigengsprozess outoubreeken:\n\n$5\n\nDisse Bestäätigengscode is gultich bit $4.",

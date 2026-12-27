@@ -65,7 +65,7 @@ $wgDBtype = "mysql";
 $wgDBserver = "localhost";
 $wgDBname = "chabadpedia";
 $wgDBuser = "chabadpedia";
-$wgDBpassword = "2vXRe7RMUUozLQcGaEWu";
+$wgDBpassword = "REDACTED-see-server";
 
 # MySQL specific settings
 $wgDBprefix = "";
@@ -109,22 +109,25 @@ $wgLocaltimezone = "America/New_York";
 ## be publicly accessible from the web.
 $wgCacheDirectory = "$IP/cache";
 
-$wgSecretKey = "bfb886e525091a883265994495514fcddf86b69372b654af5780ca713b104400";
+$wgSecretKey = "REDACTED-see-server";
 
 # Changing this will log out all existing sessions.
-$wgAuthenticationTokenVersion = "1";
+$wgAuthenticationTokenVersion = "2";
 
 # Site upgrade key. Must be set to a string (default provided) to turn on the
 # web installer while LocalSettings.php is in place
-$wgUpgradeKey = "2ff26ee69aa34fc4";
+$wgUpgradeKey = "REDACTED-see-server";
 
 ## For attaching licensing metadata to pages, and displaying an
 ## appropriate copyright notice / icon. GNU Free Documentation
 ## License and Creative Commons licenses are supported so far.
-$wgRightsPage = ""; # Set to the title of a wiki page that describes your license/copyright
-$wgRightsUrl = "https://www.gnu.org/copyleft/fdl.html";
-$wgRightsText = "GNU Free Documentation License 1.3 or later";
-$wgRightsIcon = "$wgResourceBasePath/resources/assets/licenses/gnu-fdl.png";
+# License: proprietary, text rights reserved to Nostalgius Inc. Images keep their own licenses. (2026-11-24)
+$wgRightsText = 'All rights to the text are reserved to Nostalgius Inc.';
+$wgRightsPage = 'Project:Terms of Use';
+$wgRightsUrl  = '';
+$wgRightsIcon = '';
+# No license icon: otherwise MediaWiki shows an empty <img> in the footer (2026-11-24)
+unset( $wgFooterIcons['copyright'] );
 $wgFavicon = "$wgScriptPath/resources/assets/favicon-mini.jpeg";
 # Path to the GNU diff3 utility. Used for conflict resolution.
 $wgDiff3 = "/usr/bin/diff3";
@@ -184,6 +187,8 @@ wfLoadExtension( 'TemplateStyles' );
 wfLoadExtension( 'TemplateStylesExtender' );
 wfLoadExtension( 'DynamicPageList' );
 wfLoadExtension( 'DiscussionTools' );
+# חיפוש/השלמה אוטומטית לא רגיש לאותיות גדולות/קטנות (נוסף 2026-12-02)
+wfLoadExtension( 'TitleKey' );
 # End of automatically generated settings.
 # Add more configuration options below.
 
@@ -209,18 +214,29 @@ $wgSMTP = array(
 	        'IDHost' => 'chabadpedia.co.il',
 		    'port' => 290,
 		        'username' => 'apache@chabadpedia.co.il',
-			    'password' => '6df_N^5NV~g1',
+			    'password' => 'REDACTED-see-server',
 			        'auth' => true
 );
 
 
+/* Gmail SMTP — הושבת 2026-12-22, הועבר ל-Elastic (fallback):
 $wgSMTP = [
     'host'      => 'ssl://smtp.gmail.com', // Use ssl:// for port 465
     'IDHost'    => 'chabadpedia.com',       // Your domain name
     'port'      => 465,                    // Port 465 for SSL or 587 for TLS
     'auth'      => true,                   // Use SMTP authentication
     'username'  => 'admin@chabadpedia.com', 
-    'password'  => 'vomwkkcqtogmwcvj' 
+    'password'  => 'REDACTED-see-server' 
+];
+*/
+// ===== Elastic Email SMTP (chabadpedia.com) — 2026-12-22 (חשבון חדש) =====
+$wgSMTP = [
+    'host'     => 'smtp.elasticemail.com',
+    'IDHost'   => 'chabadpedia.com',
+    'port'     => 2525,
+    'auth'     => true,
+    'username' => 'mw-coil-2026@chabadpedia.co.il',
+    'password' => 'REDACTED-see-server',
 ];
 
 $wgPasswordSender = 'admin@chabadpedia.com';
@@ -228,7 +244,8 @@ $wgEmergencyContact = 'admin@chabadpedia.com';
 
 $wgShowExceptionDetails = false;
 $wgShowDBErrorBacktrace = false;
-$wgDebugLogFile = '/var/www/en/debug.log';
+# $wgDebugLogFile disabled 2026-11-24: path did not exist. Full debug log grows fast and may hold private data.
+# To debug temporarily: $wgDebugLogFile = '/home/chabadpediacom/logs/mediawiki-debug.log';
 wfLoadExtension( 'CheckUser' );
 
 $wgForeignFileRepos[] = [
@@ -358,6 +375,8 @@ $wgCaptchaQuestions = [
 ];
 
 wfLoadExtension( 'Phonos' );
+# Wrapper adds "en" to eSpeak's voice list so lang="en" / no lang works (2026-11-24)
+$wgPhonosEspeak = '/home/chabadpediacom/bin/phonos-espeak';
 wfLoadExtension( 'UserMerge' );
 // By default nobody can use this function, enable for bureaucrat?
 $wgGroupPermissions['bureaucrat']['usermerge'] = true;
@@ -370,4 +389,29 @@ wfLoadExtension( 'JPCustom' );
 wfLoadExtension( 'ConfirmAccount' );
 $wgGroupPermissions['*']['createaccount'] = false; // REQUIRED to enforce account requests via this extension
 $wgGroupPermissions['bureaucrat']['createaccount'] = true; // optional to allow account creation by this trusted user group
+$wgGroupPermissions['sysop']['createaccount'] = true; // 2026-12-23: allow admins to complete ConfirmAccount approvals (public '*' stays blocked)
 $wgGroupPermissions['sysop']['confirmaccount'] = true; //  
+# SEO: <link rel="canonical"> on every page (2026-11-24)
+$wgEnableCanonicalServerLink = true;
+
+# Files from chabadpedia.co.il (ForeignAPIRepo "cphe") that are redirects there come back as
+# "קובץ:<target>". Without this alias the title is invalid and pages throw RuntimeException. (2026-11-24)
+$wgNamespaceAliases['קובץ'] = NS_FILE;
+$wgNamespaceAliases['תמונה'] = NS_FILE;
+
+# WikiSEO REL1_43 (88e45b6): meta description, OpenGraph, Twitter, schema.org (2026-12-27)
+# $wgWikiSeoOverwritePageImage stays off on purpose: the share image comes from PageImages.
+wfLoadExtension( 'WikiSEO' );
+$wgMetadataGenerators = [ 'OpenGraph', 'Twitter', 'SchemaOrg' ];
+$wgWikiSeoEnableAutoDescription = true;
+$wgWikiSeoTryCleanAutoDescription = true;
+
+# תמונות מ-chabadpedia.co.il: תאימות ל-API ישן (1.43.1). להסיר אחרי שהאתר בעברית ישודרג ל-1.43.15.
+wfLoadExtension( 'ForeignThumbCompat' );
+foreach ( $wgForeignFileRepos as &$cpRepo ) {
+	if ( $cpRepo['name'] === 'cphe' ) {
+		$cpRepo['class'] = 'MediaWiki\Extension\ForeignThumbCompat\CompatForeignAPIRepo';
+		$cpRepo['directory'] = "$IP/images";
+	}
+}
+unset( $cpRepo );

@@ -4,6 +4,7 @@ namespace MediaWiki\CheckUser\Api\CheckUser;
 
 use LogEventsList;
 use LogFormatter;
+use LogFormatterFactory;
 use LogPage;
 use ManualLogEntry;
 use MediaWiki\CheckUser\Api\ApiQueryCheckUser;
@@ -31,6 +32,7 @@ class ApiQueryCheckUserActionsResponse extends ApiQueryCheckUserAbstractResponse
 	private UserIdentityLookup $userIdentityLookup;
 	private CommentStore $commentStore;
 	private UserFactory $userFactory;
+	private LogFormatterFactory $logFormatterFactory;
 
 	/**
 	 * @param ApiQueryCheckUser $module
@@ -43,6 +45,7 @@ class ApiQueryCheckUserActionsResponse extends ApiQueryCheckUserAbstractResponse
 	 * @param UserIdentityLookup $userIdentityLookup
 	 * @param CommentStore $commentStore
 	 * @param UserFactory $userFactory
+	 * @param LogFormatterFactory $logFormatterFactory
 	 *
 	 * @internal Use CheckUserApiResponseFactory::newFromRequest() instead
 	 */
@@ -56,7 +59,8 @@ class ApiQueryCheckUserActionsResponse extends ApiQueryCheckUserAbstractResponse
 		CheckUserLookupUtils $checkUserLookupUtils,
 		UserIdentityLookup $userIdentityLookup,
 		CommentStore $commentStore,
-		UserFactory $userFactory
+		UserFactory $userFactory,
+		LogFormatterFactory $logFormatterFactory
 	) {
 		parent::__construct(
 			$module, $dbProvider, $config, $messageLocalizer,
@@ -66,6 +70,7 @@ class ApiQueryCheckUserActionsResponse extends ApiQueryCheckUserAbstractResponse
 		$this->userIdentityLookup = $userIdentityLookup;
 		$this->commentStore = $commentStore;
 		$this->userFactory = $userFactory;
+		$this->logFormatterFactory = $logFormatterFactory;
 	}
 
 	/** @inheritDoc */
@@ -101,7 +106,7 @@ class ApiQueryCheckUserActionsResponse extends ApiQueryCheckUserAbstractResponse
 			$logEntry = null;
 			if ( ( $row->type == RC_EDIT || $row->type == RC_NEW ) && $row->this_oldid != 0 ) {
 				$revRecord = $this->checkUserLookupUtils->getRevisionRecordFromRow( $row );
-			} elseif ( $row->type == RC_LOG && $this->eventTableReadNew && $row->log_type ) {
+			} elseif ( $row->type == RC_LOG && $row->log_type ) {
 				$logEntry = $this->checkUserLookupUtils->getManualLogEntryFromRow( $row, $user );
 			}
 
@@ -124,18 +129,33 @@ class ApiQueryCheckUserActionsResponse extends ApiQueryCheckUserAbstractResponse
 				$action['user'] = $this->messageLocalizer->msg( 'rev-deleted-user' )->text();
 			}
 
-			// If the title is a user page and the username in this user page link is hidden from the current authority,
-			// then replace the title with the 'rev-deleted-user' message.
+			// If the title is hidden from the current user, or if the title is a userpage for the user the user
+			// cannot see, then hide the title and namespace from the response.
+			$titleHiddenMessageKey = null;
+			if (
+				$logEntry !== null &&
+				!LogEventsList::userCanBitfield(
+					$logEntry->getDeleted(),
+					LogPage::DELETED_ACTION,
+					$this->module->getAuthority()
+				)
+			) {
+				$titleHiddenMessageKey = 'rev-deleted-event';
+			}
 			$title = Title::makeTitle( $row->namespace, $row->title );
-			if ( $title->getNamespace() === NS_USER ) {
+			if ( $titleHiddenMessageKey === null && $title->getNamespace() === NS_USER ) {
 				$titleUser = $this->userFactory->newFromName( $title->getBaseText() );
 				if (
 					$titleUser &&
 					$titleUser->isHidden() &&
 					!$this->module->getUser()->isAllowed( 'hideuser' )
 				) {
-					$action['title'] = $this->messageLocalizer->msg( 'rev-deleted-user' )->text();
+					$titleHiddenMessageKey = 'rev-deleted-user';
 				}
+			}
+			if ( $titleHiddenMessageKey !== null ) {
+				$action['ns'] = null;
+				$action['title'] = $this->messageLocalizer->msg( $titleHiddenMessageKey )->text();
 			}
 
 			$summary = $this->getSummary( $row, $revRecord, $logEntry );
@@ -184,14 +204,14 @@ class ApiQueryCheckUserActionsResponse extends ApiQueryCheckUserAbstractResponse
 	 *   comment or action text.
 	 */
 	private function getSummary( stdClass $row, ?RevisionRecord $revRecord, ?ManualLogEntry $logEntry ): ?string {
-		// Generate the action text if possible, or fetch it from the actiontext column if reading old.
+		// Generate the action text if possible.
 		if ( $logEntry !== null ) {
 			// Log action text taken from the LogFormatter for the entry being displayed.
-			$logFormatter = LogFormatter::newFromEntry( $logEntry );
+			$logFormatter = $this->logFormatterFactory->newFromEntry( $logEntry );
 			$logFormatter->setAudience( LogFormatter::FOR_THIS_USER );
 			$actionText = $logFormatter->getPlainActionText();
 		} else {
-			$actionText = $row->actiontext ?? '';
+			$actionText = '';
 		}
 
 		// Get the comment if there is one and only show it if the current authority can see it.
@@ -241,7 +261,7 @@ class ApiQueryCheckUserActionsResponse extends ApiQueryCheckUserAbstractResponse
 		$queryBuilder = $this->dbr->newSelectQueryBuilder()
 			->select( [
 				'namespace' => 'cuc_namespace', 'title' => 'cuc_title',
-				'page' => 'cuc_page_id', 'actiontext' => 'cuc_actiontext', 'timestamp' => 'cuc_timestamp',
+				'page' => 'cuc_page_id', 'timestamp' => 'cuc_timestamp',
 				'minor' => 'cuc_minor', 'type' => 'cuc_type', 'this_oldid' => 'cuc_this_oldid',
 				'ip' => 'cuc_ip', 'xff' => 'cuc_xff', 'agent' => 'cuc_agent',
 				'user' => 'actor_user', 'user_text' => 'actor_name', 'actor' => 'cuc_actor',
@@ -251,11 +271,6 @@ class ApiQueryCheckUserActionsResponse extends ApiQueryCheckUserAbstractResponse
 			->join( 'actor', null, 'actor_id=cuc_actor' )
 			->join( 'comment', null, 'comment_id=cuc_comment_id' )
 			->where( $this->dbr->expr( 'cuc_timestamp', '>', $this->timeCutoff ) );
-		// When reading new, only select results from cu_changes that are
-		// for read new (defined as those with cuc_only_for_read_old set to 0).
-		if ( $this->eventTableReadNew ) {
-			$queryBuilder->andWhere( [ 'cuc_only_for_read_old' => 0 ] );
-		}
 		return $queryBuilder;
 	}
 

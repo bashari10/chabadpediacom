@@ -274,7 +274,7 @@
 	"exif-sensingmethod-5": "Farbraum sequentiell Sensor",
 	"exif-sensingmethod-7": "Trilinearer Sensor",
 	"exif-sensingmethod-8": "Farbraum linear sequentieller Sensor",
-	"exif-filesource-3": "Digitale Standbildkamera",
+	"exif-filesource-3": "Digitalkamera",
 	"exif-scenetype-1": "Normal",
 	"exif-customrendered-0": "Standard",
 	"exif-customrendered-1": "Benutzerdefiniert",
@@ -396,5 +396,6 @@
 	"exif-croppedarealeftpixels": "Panorama Beschnitt links",
 	"exif-croppedareatoppixels": "Panorama Beschnitt oben",
 	"exif-initialcameradolly": "Erste Kamerafahrt",
-	"exif-stitchingsoftware": "Stitching-Software"
+	"exif-stitchingsoftware": "Stitching-Software",
+	"exif-capturesoftware": "Zur Aufnahme von Panoramabildern verwendete Software"
 }

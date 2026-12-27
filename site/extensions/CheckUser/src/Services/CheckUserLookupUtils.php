@@ -14,7 +14,6 @@ use MediaWiki\User\UserIdentity;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use stdClass;
-use Wikimedia\AtEase\AtEase;
 use Wikimedia\IPUtils;
 use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IExpression;
@@ -66,7 +65,17 @@ class CheckUserLookupUtils {
 	}
 
 	/**
-	 * Get the WHERE conditions as an IExpression object which can be used to filter results for provided an
+	 * Utility for getting the CIDR limits, e.g. for error messages. Avoids the need to pass the config to
+	 * the caller.
+	 *
+	 * @return int[]
+	 */
+	public function getRangeLimit() {
+		return $this->options->get( 'CheckUserCIDRLimit' );
+	}
+
+	/**
+	 * Get the WHERE conditions as an IExpression object which can be used to filter results for a provided
 	 * IP address / range and optionally for the XFF IP.
 	 *
 	 * @param string $target an IP address or CIDR range
@@ -77,7 +86,19 @@ class CheckUserLookupUtils {
 	 */
 	public function getIPTargetExpr( string $target, bool $xfor, string $table ): ?IExpression {
 		$columnName = $this->getIpHexColumn( $xfor, $table );
+		return $this->getIPTargetExprForColumn( $target, $columnName );
+	}
 
+	/**
+	 * Get the WHERE conditions as an IExpression object which can be used to filter results for a provided
+	 * IP address / range, given a database column name.
+	 *
+	 * @param string $target an IP address or CIDR range
+	 * @param string $columnName The column which will be used in the query these WHERE conditions
+	 * are used (must be a database column holding an IP address in hex format).
+	 * @return IExpression|null IExpression for valid conditions, null if invalid
+	 */
+	public function getIPTargetExprForColumn( string $target, string $columnName ): ?IExpression {
 		if ( !$this->isValidIPOrRange( $target ) ) {
 			// Return null if the target is not a valid IP address or range
 			return null;
@@ -110,12 +131,6 @@ class CheckUserLookupUtils {
 
 	/**
 	 * Gets the name for the index for a given table.
-	 *
-	 * note: When SCHEMA_COMPAT_READ_NEW is set, the query will not use an index
-	 * on the values of `cuc_only_for_read_old`.
-	 * That shouldn't result in a significant performance drop, and this is a
-	 * temporary situation until the temporary column is removed after the
-	 * migration is complete.
 	 *
 	 * @param bool|null $xfor Whether the IPs being searched through are XFF IPs. Null if the target is a username.
 	 * @param string $table The table this index should apply to (list of valid options
@@ -157,9 +172,8 @@ class CheckUserLookupUtils {
 		if ( $row->log_params !== null ) {
 			// Suppress E_NOTICE from PHP's unserialize if the log parameters are legacy parameters.
 			// This is similar to DatabaseLogEntry::getParameters.
-			AtEase::suppressWarnings();
-			$parsedLogParams = ManualLogEntry::extractParams( $row->log_params );
-			AtEase::restoreWarnings();
+			// phpcs:ignore Generic.PHP.NoSilencedErrors.Discouraged
+			$parsedLogParams = @ManualLogEntry::extractParams( $row->log_params );
 			if ( $parsedLogParams === false ) {
 				// Use the LogPage::extractParams method to extract the log parameters as they are probably
 				// legacy parameters.
@@ -176,7 +190,7 @@ class CheckUserLookupUtils {
 			( isset( $row->page ) && $row->page ) ||
 			( isset( $row->page_id ) && $row->page_id )
 		) {
-			$logEntry->setTarget( Title::newFromID( $row->page ) );
+			$logEntry->setTarget( Title::newFromID( $row->page ?? $row->page_id ) );
 		}
 		$logEntry->setTimestamp( $row->timestamp );
 		$logEntry->setDeleted( $row->log_deleted );

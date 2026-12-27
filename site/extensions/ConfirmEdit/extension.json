@@ -125,12 +125,17 @@
 		}
 	},
 	"config": {
+		"CaptchaClass": {
+			"description": "Set to one of SimpleCaptcha, FancyCaptcha, QuestyCaptcha, ReCaptchaNoCaptcha, hCaptcha, Turnstile, or to a custom PHP subclass of SimpleCaptcha. Defaults to the SimpleCaptcha demo captcha. For example, to use FancyCaptcha: `$wgCaptchaClass = 'FancyCaptcha';`",
+			"value": "SimpleCaptcha"
+		},
 		"CaptchaWhitelistIP": {
+			"description": "DEPRECATED! Use CaptchaBypassIPs",
 			"value": false
 		},
-		"Captcha": {
-			"description": "Captcha class to be used; when enabling sub extensions (ie FancyCaptcha) this will be set for you",
-			"value": null
+		"CaptchaBypassIPs": {
+			"description": "A list of IP addresses that can skip the captcha",
+			"value": false
 		},
 		"CaptchaTriggers": {
 			"description": "Actions which can trigger a captcha",
@@ -179,7 +184,11 @@
 			"value": 20
 		},
 		"CaptchaWhitelist": {
-			"description": "Urls that won't trigger a captcha.",
+			"description": "DEPRECATED: Use CaptchaIgnoredUrls",
+			"value": false
+		},
+		"CaptchaIgnoredUrls": {
+			"description": "Urls that won't trigger a captcha",
 			"value": false
 		},
 		"CaptchaRegexes": {
@@ -189,6 +198,22 @@
 		"ConfirmEditEnabledAbuseFilterCustomActions": {
 			"description": "Feature flag to toggle list of available custom actions to enable in AbuseFilter. See AbuseFilterHooks::onAbuseFilterCustomActions.",
 			"value": []
+		}
+	},
+	"RateLimits": {
+		"badcaptcha": {
+			"ip": [
+				15,
+				60
+			],
+			"newbie": [
+				15,
+				60
+			],
+			"user": [
+				30,
+				60
+			]
 		}
 	},
 	"manifest_version": 2

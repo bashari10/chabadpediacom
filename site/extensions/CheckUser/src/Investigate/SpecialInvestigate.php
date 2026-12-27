@@ -2,8 +2,6 @@
 
 namespace MediaWiki\CheckUser\Investigate;
 
-use HTMLForm;
-use Language;
 use MediaWiki\CheckUser\GuidedTour\TourLauncher;
 use MediaWiki\CheckUser\Hook\CheckUserSubtitleLinksHook;
 use MediaWiki\CheckUser\HookHandler\Preferences;
@@ -17,14 +15,18 @@ use MediaWiki\CheckUser\Investigate\Utilities\EventLogger;
 use MediaWiki\CheckUser\Services\CheckUserLogService;
 use MediaWiki\CheckUser\Services\TokenQueryManager;
 use MediaWiki\Html\Html;
+use MediaWiki\HTMLForm\HTMLForm;
+use MediaWiki\Language\Language;
 use MediaWiki\Linker\LinkRenderer;
+use MediaWiki\Message\Message;
+use MediaWiki\Parser\ParserOutput;
 use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\SpecialPage\FormSpecialPage;
 use MediaWiki\Status\Status;
 use MediaWiki\User\Options\UserOptionsManager;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentityLookup;
-use Message;
+use MediaWiki\Utils\UrlUtils;
 use OOUI\ButtonGroupWidget;
 use OOUI\ButtonWidget;
 use OOUI\Element;
@@ -37,7 +39,6 @@ use OOUI\MessageWidget;
 use OOUI\TabOptionWidget;
 use OOUI\Tag;
 use OOUI\Widget;
-use ParserOutput;
 use Wikimedia\IPUtils;
 
 class SpecialInvestigate extends FormSpecialPage {
@@ -55,6 +56,7 @@ class SpecialInvestigate extends FormSpecialPage {
 	private CheckUserLogService $checkUserLogService;
 	private UserIdentityLookup $userIdentityLookup;
 	private UserFactory $userFactory;
+	private UrlUtils $urlUtils;
 
 	/** @var IndexLayout|null */
 	private $layout;
@@ -93,6 +95,7 @@ class SpecialInvestigate extends FormSpecialPage {
 	 * @param CheckUserLogService $checkUserLogService
 	 * @param UserIdentityLookup $userIdentityLookup
 	 * @param UserFactory $userFactory
+	 * @param UrlUtils $urlUtils
 	 */
 	public function __construct(
 		LinkRenderer $linkRenderer,
@@ -109,7 +112,8 @@ class SpecialInvestigate extends FormSpecialPage {
 		PermissionManager $permissionManager,
 		CheckUserLogService $checkUserLogService,
 		UserIdentityLookup $userIdentityLookup,
-		UserFactory $userFactory
+		UserFactory $userFactory,
+		UrlUtils $urlUtils
 	) {
 		parent::__construct( 'Investigate', 'checkuser' );
 		$this->setLinkRenderer( $linkRenderer );
@@ -127,6 +131,7 @@ class SpecialInvestigate extends FormSpecialPage {
 		$this->checkUserLogService = $checkUserLogService;
 		$this->userIdentityLookup = $userIdentityLookup;
 		$this->userFactory = $userFactory;
+		$this->urlUtils = $urlUtils;
 	}
 
 	/**
@@ -183,7 +188,7 @@ class SpecialInvestigate extends FormSpecialPage {
 		// Add the links after any previous HTML has been cleared.
 		$this->addSubtitle();
 		$this->addHelpLink(
-			'https://meta.wikimedia.org/wiki/Special:MyLanguage/Help:Special_Investigate',
+			'https://www.mediawiki.org/wiki/Special:MyLanguage/Help:Special_Investigate',
 			true
 		);
 	}
@@ -529,19 +534,30 @@ class SpecialInvestigate extends FormSpecialPage {
 				]
 			);
 			if ( $userCanBlock ) {
-				$blockButton = new ButtonWidget( [
+				$blockAccountsButton = new ButtonWidget( [
 					'infusable' => true,
-					'label' => $this->msg( 'checkuser-investigate-subtitle-block-button-label' )->text(),
+					'label' => $this->msg( 'checkuser-investigate-subtitle-block-accounts-button-label' )->text(),
 					'flags' => [ 'primary', 'progressive' ],
 					'classes' => [
 						'ext-checkuser-investigate-subtitle-block-button',
+						'ext-checkuser-investigate-subtitle-block-accounts-button',
+					],
+				] );
+				$blockIpsButton = new ButtonWidget( [
+					'infusable' => true,
+					'label' => $this->msg( 'checkuser-investigate-subtitle-block-ips-button-label' )->text(),
+					'flags' => [ 'primary', 'progressive' ],
+					'classes' => [
+						'ext-checkuser-investigate-subtitle-block-button',
+						'ext-checkuser-investigate-subtitle-block-ips-button',
 					],
 				] );
 				$items[] = new FieldLayout(
 					new Widget( [
 						'content' => new HorizontalLayout( [
 							'items' => [
-								$blockButton,
+								$blockAccountsButton,
+								$blockIpsButton,
 							]
 						] )
 					] ),
@@ -862,13 +878,13 @@ class SpecialInvestigate extends FormSpecialPage {
 	 * @return string
 	 */
 	private function getRedirectUrl( array $update ): string {
-		$parts = wfParseURL( $this->getRequest()->getFullRequestURL() );
+		$parts = $this->urlUtils->parse( $this->getRequest()->getFullRequestURL() ) ?? [];
 		$query = wfCgiToArray( $parts['query'] ?? '' );
 		$data = array_filter( array_merge( $query, $update ), static function ( $value ) {
 			return $value !== null;
 		} );
 		$parts['query'] = wfArrayToCgi( $data );
-		return wfAssembleUrl( $parts );
+		return UrlUtils::assemble( $parts );
 	}
 
 	/**

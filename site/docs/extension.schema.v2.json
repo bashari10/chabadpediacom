@@ -138,8 +138,16 @@
 			"description": "Raw description of the extension."
 		},
 		"descriptionmsg": {
-			"type": "string",
-			"description": "Message key for a i18n message describing the extension."
+			"description": "Message key for a i18n message describing the extension, or message key with parameters.",
+			"oneOf": [
+				{ "type": "string" },
+				{
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				}
+			]
 		},
 		"license-name": {
 			"type": "string",
@@ -1668,6 +1676,10 @@
 		"load_composer_autoloader": {
 			"type": "boolean",
 			"description": "Load the composer autoloader for this extension, if one is present"
+		},
+		"LogParamsAllowedClasses": {
+			"type": "object",
+			"description": "For each log type, list of PHP classes allowed to be used in serialized parameters for log entries of that type. Do not use this in new code, and do not store non-plain data in log entry parameters, since they can't be parsed if your extension is uninstalled. This attribute may be removed in the future."
 		}
 	}
 }

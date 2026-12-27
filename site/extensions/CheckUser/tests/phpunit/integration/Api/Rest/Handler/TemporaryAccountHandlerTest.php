@@ -7,7 +7,6 @@ use MediaWiki\Block\AbstractBlock;
 use MediaWiki\Block\Block;
 use MediaWiki\Block\BlockManager;
 use MediaWiki\CheckUser\Api\Rest\Handler\TemporaryAccountHandler;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Permissions\Authority;
 use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\Rest\LocalizedHttpException;
@@ -26,6 +25,7 @@ use Wikimedia\Message\MessageValue;
  * @group Database
  * @covers \MediaWiki\CheckUser\Api\Rest\Handler\TemporaryAccountHandler
  * @covers \MediaWiki\CheckUser\Api\Rest\Handler\AbstractTemporaryAccountHandler
+ * @covers \MediaWiki\CheckUser\Api\Rest\Handler\AbstractTemporaryAccountNameHandler
  */
 class TemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 
@@ -59,12 +59,12 @@ class TemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 
 		return new TemporaryAccountHandler( ...array_values( array_merge(
 			[
-				'config' => MediaWikiServices::getInstance()->getMainConfig(),
+				'config' => $this->getServiceContainer()->getMainConfig(),
 				'jobQueueGroup' => $this->createMock( JobQueueGroup::class ),
 				'permissionManager' => $permissionManager,
 				'userOptionsLookup' => $userOptionsLookup,
 				'userNameUtils' => $userNameUtils,
-				'dbProvider' => MediaWikiServices::getInstance()->getDBLoadBalancerFactory(),
+				'dbProvider' => $this->getServiceContainer()->getDBLoadBalancerFactory(),
 				'actorStore' => $actorStore,
 				'blockManager' => $this->getServiceContainer()->getBlockManager(),
 			],
@@ -130,25 +130,6 @@ class TemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
-	public function testExecuteForReadOld() {
-		$this->overrideConfigValue( 'CheckUserMaximumRowCount', 5000 );
-		$this->overrideConfigValue( 'CheckUserEventTablesMigrationStage', SCHEMA_COMPAT_READ_OLD );
-		$data = $this->executeHandlerAndGetBodyData(
-			$this->getTemporaryAccountHandler(),
-			$this->getRequestData(),
-			[], [], [], [],
-			$this->getAuthorityForSuccess()
-		);
-		$this->assertArrayEquals(
-			[
-				'5.4.3.2', '1.2.3.5', '1.2.3.4',
-				'1.2.3.3', '1.2.3.2', '1.2.3.1',
-			],
-			$data['ips'],
-			true
-		);
-	}
-
 	public function testExecuteLimit() {
 		$this->overrideConfigValue( 'CheckUserMaximumRowCount', 5000 );
 		$requestData = $this->getRequestData( [ 'limit' => 3 ] );
@@ -201,7 +182,7 @@ class TemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testExecutePermissionErrorsNoRight( bool $named, array $expected ) {
 		$handler = $this->getTemporaryAccountHandler( [
-			'permissionManager' => MediaWikiServices::getInstance()->getPermissionManager()
+			'permissionManager' => $this->getServiceContainer()->getPermissionManager()
 		] );
 
 		$user = $this->getTestUser()->getUser();
@@ -260,7 +241,7 @@ class TemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 				return $right !== 'checkuser-temporary-account-no-preference';
 			} );
 		$handler = $this->getTemporaryAccountHandler( [
-			'userOptionsLookup' => MediaWikiServices::getInstance()->getUserOptionsLookup(),
+			'userOptionsLookup' => $this->getServiceContainer()->getUserOptionsLookup(),
 			'permissionManager' => $permissionManager,
 		] );
 
@@ -326,7 +307,7 @@ class TemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testExecutePermissionErrorsBadName( $name ) {
 		$handler = $this->getTemporaryAccountHandler( [
-			'userNameUtils' => MediaWikiServices::getInstance()->getUserNameUtils()
+			'userNameUtils' => $this->getServiceContainer()->getUserNameUtils()
 		] );
 
 		$authority = $this->createMock( Authority::class );
@@ -459,56 +440,42 @@ class TemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 				'cuc_ip'         => '1.2.3.1',
 				'cuc_ip_hex'     => IPUtils::toHex( '1.2.3.1' ),
 				'cuc_this_oldid' => 1,
-				'cuc_timestamp'  => $this->db->timestamp( '20200101000000' ),
-				'cuc_only_for_read_old' => 0,
+				'cuc_timestamp'  => $this->getDb()->timestamp( '20200101000000' ),
 			],
 			[
 				'cuc_actor'      => 1234,
 				'cuc_ip'         => '1.2.3.2',
 				'cuc_ip_hex'     => IPUtils::toHex( '1.2.3.2' ),
 				'cuc_this_oldid' => 10,
-				'cuc_timestamp'  => $this->db->timestamp( '20200102000000' ),
-				'cuc_only_for_read_old' => 0,
+				'cuc_timestamp'  => $this->getDb()->timestamp( '20200102000000' ),
 			],
 			[
 				'cuc_actor'      => 1234,
 				'cuc_ip'         => '1.2.3.3',
 				'cuc_ip_hex'     => IPUtils::toHex( '1.2.3.3' ),
 				'cuc_this_oldid' => 100,
-				'cuc_timestamp'  => $this->db->timestamp( '20200103000000' ),
-				'cuc_only_for_read_old' => 0,
+				'cuc_timestamp'  => $this->getDb()->timestamp( '20200103000000' ),
 			],
 			[
 				'cuc_actor'      => 1234,
 				'cuc_ip'         => '1.2.3.4',
 				'cuc_ip_hex'     => IPUtils::toHex( '1.2.3.4' ),
 				'cuc_this_oldid' => 1000,
-				'cuc_timestamp'  => $this->db->timestamp( '20200104000000' ),
-				'cuc_only_for_read_old' => 0,
+				'cuc_timestamp'  => $this->getDb()->timestamp( '20200104000000' ),
 			],
 			[
 				'cuc_actor'      => 1234,
 				'cuc_ip'         => '1.2.3.5',
 				'cuc_ip_hex'     => IPUtils::toHex( '1.2.3.5' ),
 				'cuc_this_oldid' => 10000,
-				'cuc_timestamp'  => $this->db->timestamp( '20210105000000' ),
-				'cuc_only_for_read_old' => 0,
+				'cuc_timestamp'  => $this->getDb()->timestamp( '20210105000000' ),
 			],
 			[
 				'cuc_actor'      => 1234,
 				'cuc_ip'         => '1.2.3.5',
 				'cuc_ip_hex'     => IPUtils::toHex( '1.2.3.5' ),
 				'cuc_this_oldid' => 100000,
-				'cuc_timestamp'  => $this->db->timestamp( '20220101000000' ),
-				'cuc_only_for_read_old' => 0,
-			],
-			[
-				'cuc_actor'      => 1234,
-				'cuc_ip'         => '5.4.3.2',
-				'cuc_ip_hex'     => IPUtils::toHex( '5.4.3.2' ),
-				'cuc_this_oldid' => 12343,
-				'cuc_timestamp'  => $this->db->timestamp( '20220111000000' ),
-				'cuc_only_for_read_old' => 1,
+				'cuc_timestamp'  => $this->getDb()->timestamp( '20220101000000' ),
 			],
 		];
 
@@ -521,17 +488,17 @@ class TemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 			'cuc_page_id'    => 1,
 			'cuc_xff'        => 0,
 			'cuc_xff_hex'    => null,
-			'cuc_actiontext' => '',
 			'cuc_comment_id' => 0,
 			'cuc_last_oldid' => 0,
 		];
 
+		$queryBuilder = $this->getDb()->newInsertQueryBuilder()
+			->insertInto( 'cu_changes' )
+			->caller( __METHOD__ );
 		foreach ( $testData as $row ) {
-			$this->db->newInsertQueryBuilder()
-				->insertInto( 'cu_changes' )
-				->row( $row + $commonData )
-				->execute();
+			$queryBuilder->row( $row + $commonData );
 		}
+		$queryBuilder->execute();
 
 		// Add test data for cu_log_event
 		$testData = [
@@ -540,21 +507,21 @@ class TemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 				'cule_ip'         => '1.2.3.4',
 				'cule_ip_hex'     => IPUtils::toHex( '1.2.3.4' ),
 				'cule_log_id'     => 1,
-				'cule_timestamp'  => $this->db->timestamp( '20200104000000' ),
+				'cule_timestamp'  => $this->getDb()->timestamp( '20200104000000' ),
 			],
 			[
 				'cule_actor'      => 1234,
 				'cule_ip'         => '1.2.3.5',
 				'cule_ip_hex'     => IPUtils::toHex( '1.2.3.5' ),
 				'cule_log_id'     => 2,
-				'cule_timestamp'  => $this->db->timestamp( '20220101000000' ),
+				'cule_timestamp'  => $this->getDb()->timestamp( '20220101000000' ),
 			],
 			[
 				'cule_actor'      => 1234,
 				'cule_ip'         => '1.2.3.6',
 				'cule_ip_hex'     => IPUtils::toHex( '1.2.3.6' ),
 				'cule_log_id'     => 3,
-				'cule_timestamp'  => $this->db->timestamp( '20220109000000' ),
+				'cule_timestamp'  => $this->getDb()->timestamp( '20220109000000' ),
 			],
 		];
 
@@ -564,12 +531,13 @@ class TemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 			'cule_agent'   => 'foo user agent',
 		];
 
+		$queryBuilder = $this->getDb()->newInsertQueryBuilder()
+			->insertInto( 'cu_log_event' )
+			->caller( __METHOD__ );
 		foreach ( $testData as $row ) {
-			$this->db->newInsertQueryBuilder()
-				->insertInto( 'cu_log_event' )
-				->row( $row + $commonData )
-				->execute();
+			$queryBuilder->row( $row + $commonData );
 		}
+		$queryBuilder->execute();
 
 		// Add test data for cu_private_event
 		$testData = [
@@ -577,7 +545,7 @@ class TemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 				'cupe_actor'      => 1234,
 				'cupe_ip'         => '1.2.3.7',
 				'cupe_ip_hex'     => IPUtils::toHex( '1.2.3.7' ),
-				'cupe_timestamp'  => $this->db->timestamp( '20220110000000' ),
+				'cupe_timestamp'  => $this->getDb()->timestamp( '20220110000000' ),
 			],
 		];
 
@@ -589,11 +557,12 @@ class TemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 			'cupe_private' => '',
 		];
 
+		$queryBuilder = $this->getDb()->newInsertQueryBuilder()
+			->insertInto( 'cu_private_event' )
+			->caller( __METHOD__ );
 		foreach ( $testData as $row ) {
-			$this->db->newInsertQueryBuilder()
-				->insertInto( 'cu_private_event' )
-				->row( $row + $commonData )
-				->execute();
+			$queryBuilder->row( $row + $commonData );
 		}
+		$queryBuilder->execute();
 	}
 }

@@ -1,4 +1,9 @@
 /**
+ * @module formatter
+ * @private
+ */
+
+/**
  * Improves the plain text extracts
  *
  * @param {string} plainTextExtract

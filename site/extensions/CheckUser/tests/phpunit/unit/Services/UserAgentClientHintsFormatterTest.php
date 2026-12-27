@@ -8,9 +8,9 @@ use MediaWiki\CheckUser\Services\UserAgentClientHintsManager;
 use MediaWiki\CheckUser\Tests\CheckUserClientHintsCommonTraitTest;
 use MediaWiki\Config\HashConfig;
 use MediaWiki\Config\ServiceOptions;
+use MediaWiki\Message\Message;
 use MediaWiki\Tests\Unit\MockServiceDependenciesTrait;
 use MediaWikiUnitTestCase;
-use Message;
 use MessageLocalizer;
 use ReflectionClass;
 use Wikimedia\TestingAccessWrapper;
@@ -232,7 +232,6 @@ class UserAgentClientHintsFormatterTest extends MediaWikiUnitTestCase {
 		// T287318 - TestingAccessWrapper::__call does not support pass-by-reference
 		$classReflection = new ReflectionClass( $objectUnderTest );
 		$methodReflection = $classReflection->getMethod( 'combineClientHintsData' );
-		$methodReflection->setAccessible( true );
 		$this->assertArrayEquals(
 			$expectedReturnValue,
 			$methodReflection->invokeArgs( $objectUnderTest, [

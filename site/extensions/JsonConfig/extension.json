@@ -10,7 +10,7 @@
 	"type": "other",
 	"license-name": "GPL-2.0-or-later",
 	"requires": {
-		"MediaWiki": ">= 1.42"
+		"MediaWiki": ">= 1.43"
 	},
 	"namespaces": [
 		{
@@ -47,8 +47,8 @@
 	"ExtensionMessagesFiles": {
 		"JsonConfigNamespaces": "JsonConfig.namespaces.php"
 	},
-	"RawHtmlMessages": [
-		"jsonconfig-license"
+	"TrackingCategories": [
+		"jsonconfig-use-category"
 	],
 	"AutoloadNamespaces": {
 		"JsonConfig\\": "includes/"
@@ -105,7 +105,7 @@
 		"ArticleUndelete": "main",
 		"BeforePageDisplay": "main",
 		"CanonicalNamespaces": "main",
-		"CodeEditorGetPageLanguage": "JsonConfig\\JCHooks::onCodeEditorGetPageLanguage",
+		"CodeEditorGetPageLanguage": "codeeditor",
 		"ContentHandlerDefaultModelFor": "main",
 		"ContentHandlerForModelID": "main",
 		"GetContentModels": "main",
@@ -116,17 +116,31 @@
 		"MovePageIsValidMove": "main",
 		"PageSaveComplete": "main",
 		"ScribuntoExternalLibraries": "scribunto",
-		"SkinCopyrightFooter": "main",
+		"SkinCopyrightFooterMessage": "main",
 		"TitleGetEditNotices": "main",
 		"PageMoveComplete": "main",
 		"getUserPermissionsErrors": "main"
 	},
 	"HookHandlers": {
 		"main": {
-			"class": "JsonConfig\\JCHooks"
+			"class": "JsonConfig\\JCHooks",
+			"services": [
+				"MainConfig",
+				"ContentHandlerFactory"
+			]
+		},
+		"codeeditor": {
+			"class": "JsonConfig\\CodeEditorHooks",
+			"services": [
+				"MainConfig",
+				"ContentHandlerFactory"
+			]
 		},
 		"scribunto": {
-			"class": "JsonConfig\\ScribuntoHooks"
+			"class": "JsonConfig\\ScribuntoHooks",
+			"services": [
+				"MainConfig"
+			]
 		}
 	},
 	"config": {

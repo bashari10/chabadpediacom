@@ -3,6 +3,7 @@
 use MediaWiki\Config\Config;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Registration\ExtensionRegistry;
 use Popups\PopupsContext;
 use Popups\PopupsGadgetsIntegration;
 use Psr\Log\LoggerInterface;
@@ -18,7 +19,9 @@ return [
 	'Popups.GadgetsIntegration' => static function ( MediaWikiServices $services ): PopupsGadgetsIntegration {
 		return new PopupsGadgetsIntegration(
 			$services->getService( 'Popups.Config' ),
-			ExtensionRegistry::getInstance()
+			ExtensionRegistry::getInstance()->isLoaded( 'Gadgets' ) ?
+				$services->getService( 'GadgetsRepo' ) :
+				null
 		);
 	},
 	'Popups.Logger' => static function ( MediaWikiServices $services ): LoggerInterface {

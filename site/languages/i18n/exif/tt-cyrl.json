@@ -4,7 +4,8 @@
 			"Don Alessandro",
 			"Ерней",
 			"Ильнар",
-			"Рашат Якупов"
+			"Рашат Якупов",
+			"Ильгиз"
 		]
 	},
 	"exif-imagewidth": "Киңлек",
@@ -14,8 +15,10 @@
 	"exif-photometricinterpretation": "Төс моделе",
 	"exif-orientation": "Кадр куелышы",
 	"exif-samplesperpixel": "Төс өлешләре саны",
+	"exif-ycbcrpositioning": "Y һәм C компонентларының урнашу тәртибе",
 	"exif-xresolution": "Ятма ачыклык",
 	"exif-yresolution": "Асма ачыклык",
+	"exif-stripoffsets": "Мәгълүматлар блогының урыны",
 	"exif-rowsperstrip": "Бер бүлемдә юллар саны",
 	"exif-stripbytecounts": "Кысылган бүлемдә байтлар саны",
 	"exif-datetime": "Файл үзгәреше датасы һәм вакыты",
@@ -113,7 +116,7 @@
 	"exif-datetimereleased": "Чыгарылыш вакыты",
 	"exif-identifier": "Идентификатор",
 	"exif-cameraownername": "Камера иясе",
-	"exif-label": "Билгеләү",
+	"exif-label": "Тамга",
 	"exif-copyrighted": "Авторлык хокукы халәте",
 	"exif-copyrightowner": "Авторлык хокукы иясе",
 	"exif-usageterms": "Куллану шартлары",

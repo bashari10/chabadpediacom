@@ -4,8 +4,9 @@ use MediaWiki\Password\Pbkdf2PasswordUsingHashExtension;
 
 /**
  * @group large
- * @covers \Mediawiki\Password\AbstractPbkdf2Password
- * @covers \Mediawiki\Password\Pbkdf2PasswordUsingHashExtension
+ * @covers \MediaWiki\Password\AbstractPbkdf2Password
+ * @covers \MediaWiki\Password\ParameterizedPassword
+ * @covers \MediaWiki\Password\Pbkdf2PasswordUsingHashExtension
  */
 class Pbkdf2PasswordUsingHashExtensionTest extends Pbkdf2PasswordTestCase {
 	protected static function getPbkdf2PasswordClass() {

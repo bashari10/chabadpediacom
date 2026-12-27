@@ -2,14 +2,12 @@
 
 namespace MediaWiki\Extension\PageViewInfo;
 
-use ApiBase;
-use ApiModuleManager;
-use ApiQuerySiteinfo;
-use ExtensionRegistry;
-use FormatJson;
-use IContextSource;
+use MediaWiki\Api\ApiBase;
+use MediaWiki\Api\ApiModuleManager;
+use MediaWiki\Api\ApiQuerySiteinfo;
 use MediaWiki\Api\Hook\ApiQuery__moduleManagerHook;
 use MediaWiki\Api\Hook\APIQuerySiteInfoGeneralInfoHook;
+use MediaWiki\Context\IContextSource;
 use MediaWiki\Hook\InfoActionHook;
 use MediaWiki\Html\Html;
 use MediaWiki\MediaWikiServices;
@@ -33,7 +31,8 @@ class Hooks implements
 	}
 
 	/**
-	 * Display total pageviews in the last 30 days and show a graph with details when clicked.
+	 * Display total pageviews in the last 30 days.
+	 *
 	 * @param IContextSource $ctx
 	 * @param array &$pageInfo
 	 */
@@ -64,27 +63,6 @@ class Hooks implements
 				$ctx->msg( 'pvi-month-count-value', $formatted, $title->getPrefixedDBkey() )->parse()
 			)
 		];
-
-		if ( ExtensionRegistry::getInstance()->isLoaded( 'Graph' ) ) {
-			$info = FormatJson::decode(
-				file_get_contents( __DIR__ . '/../graphs/month.json' ),
-				true
-			);
-			foreach ( $views as $day => $count ) {
-				$info['data'][0]['values'][] = [ 'timestamp' => self::toYmd( $day ), 'views' => $count ];
-			}
-
-			$ctx->getOutput()->addModules( 'ext.pageviewinfo' );
-			// Ymd -> YmdHis
-			$user = $ctx->getUser();
-			$ctx->getOutput()->addJsConfigVars( [
-				'wgPageViewInfo' => [
-					'graph' => $info,
-					'start' => $lang->userDate( $start, $user ),
-					'end' => $lang->userDate( $end, $user ),
-				],
-			] );
-		}
 	}
 
 	/**
@@ -93,9 +71,38 @@ class Hooks implements
 	 */
 	public function onApiQuery__ModuleManager( $moduleManager ) {
 		$moduleMap = [
-			'pageviews' => [ 'pageviews', 'prop', ApiQueryPageViews::class ],
-			'siteviews' => [ 'siteviews', 'meta', ApiQuerySiteViews::class ],
-			'mostviewed' => [ 'mostviewed', 'list', ApiQueryMostViewed::class ],
+			// Order is: module name, module group, objectFactory spec
+			'pageviews' => [
+				'pageviews',
+				'prop',
+				[
+					'class' => ApiQueryPageViews::class,
+					'services' => [
+						'PageViewService',
+						'TitleFormatter',
+					]
+				]
+			],
+			'siteviews' => [
+				'siteviews',
+				'meta',
+				[
+					'class' => ApiQuerySiteViews::class,
+					'services' => [
+						'PageViewService',
+					]
+				]
+			],
+			'mostviewed' => [
+				'mostviewed',
+				'list',
+				[
+					'class' => ApiQueryMostViewed::class,
+					'services' => [
+						'PageViewService',
+					]
+				]
+			],
 		];
 		foreach ( self::getApiScopeMap() as $apiModuleName => $serviceScopeConstant ) {
 			foreach ( self::getApiMetricsMap() as $serviceMetricConstant ) {

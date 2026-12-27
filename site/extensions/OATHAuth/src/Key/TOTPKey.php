@@ -21,17 +21,19 @@ namespace MediaWiki\Extension\OATHAuth\Key;
 
 use Base32\Base32;
 use DomainException;
-use EmptyBagOStuff;
 use Exception;
 use jakobo\HOTP\HOTP;
+use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\OATHAuth\IAuthKey;
+use MediaWiki\Extension\OATHAuth\Module\TOTP;
+use MediaWiki\Extension\OATHAuth\Notifications\Manager;
 use MediaWiki\Extension\OATHAuth\OATHAuthServices;
 use MediaWiki\Extension\OATHAuth\OATHUser;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MediaWikiServices;
 use MWException;
-use ObjectCache;
 use Psr\Log\LoggerInterface;
+use Wikimedia\ObjectCache\EmptyBagOStuff;
 
 /**
  * Class representing a two-factor key
@@ -51,19 +53,43 @@ class TOTPKey implements IAuthKey {
 	private $recoveryCodes = [];
 
 	/**
+	 * The upper threshold number of recovery codes that if a user has less than, we'll try and notify them...
+	 */
+	private const RECOVERY_CODES_NOTIFICATION_NUMBER = 2;
+
+	/**
+	 * Number of recovery codes to be generated
+	 */
+	public const RECOVERY_CODES_COUNT = 10;
+
+	/**
+	 * Length (in bytes) that recovery codes should be
+	 */
+	private const RECOVERY_CODE_LENGTH = 10;
+
+	/**
 	 * @return TOTPKey
 	 * @throws Exception
 	 */
 	public static function newFromRandom() {
 		$object = new self(
 			null,
-			Base32::encode( random_bytes( 10 ) ),
+			// 26 bytes to give at least 128 bits (26 * 8 = 208 bits of entropy)
+			// https://phabricator.wikimedia.org/T396951
+			self::removeBase32Padding( Base32::encode( random_bytes( 26 ) ) ),
 			[]
 		);
 
 		$object->regenerateScratchTokens();
 
 		return $object;
+	}
+
+	/**
+	 * @see T408225, T401393
+	 */
+	private static function removeBase32Padding( string $paddedBase32String ): string {
+		return rtrim( $paddedBase32String, '=' );
 	}
 
 	/**
@@ -132,11 +158,12 @@ class TOTPKey implements IAuthKey {
 		}
 
 		// Prevent replay attacks
-		$store = MediaWikiServices::getInstance()->getMainObjectStash();
+		$services = MediaWikiServices::getInstance();
+		$store = $services->getMainObjectStash();
 
 		if ( $store instanceof EmptyBagOStuff ) {
 			// Try and find some usable cache if the MainObjectStash isn't useful
-			$store = ObjectCache::getLocalServerInstance( CACHE_ANYTHING );
+			$store = $services->getObjectCacheFactory()->getLocalServerInstance( CACHE_ANYTHING );
 		}
 
 		$key = $store->makeKey( 'oathauth-totp', 'usedtokens', $user->getCentralId() );
@@ -152,7 +179,7 @@ class TOTPKey implements IAuthKey {
 		// Remove any whitespace from the received token, which can be an intended group separator
 		$token = preg_replace( '/\s+/', '', $token );
 
-		$clientIP = $user->getUser()->getRequest()->getIP();
+		$clientIP = RequestContext::getMain()->getRequest()->getIP();
 
 		$logger = $this->getLogger();
 
@@ -184,16 +211,26 @@ class TOTPKey implements IAuthKey {
 				// This is saved below via OATHUserRepository::persist
 				array_splice( $this->recoveryCodes, $i, 1 );
 
+				// TODO: Probably a better home for this...
+				// It could go in OATHUserRepository::persist(), but then we start having to hard code checks
+				// for Keys being TOTPKey...
+				// And eventually we want to do T232336 to split them to their own 2FA method...
+				if ( count( $this->recoveryCodes ) <= self::RECOVERY_CODES_NOTIFICATION_NUMBER ) {
+					Manager::notifyRecoveryTokensRemaining(
+						$user,
+						self::RECOVERY_CODES_NOTIFICATION_NUMBER,
+						self::RECOVERY_CODES_COUNT
+					);
+				}
+
 				$logger->info( 'OATHAuth user {user} used a recovery token from {clientip}', [
 					'user' => $user->getAccount(),
 					'clientip' => $clientIP,
 				] );
 
-				$userRepo = OATHAuthServices::getInstance()->getUserRepository();
-				// TODO: support for multiple keys
-				$user->setKeys( [ $this ] );
-				$userRepo->persist( $user, $clientIP );
-
+				OATHAuthServices::getInstance()
+					->getUserRepository()
+					->updateKey( $user, $this );
 				return true;
 			}
 		}
@@ -202,11 +239,11 @@ class TOTPKey implements IAuthKey {
 	}
 
 	public function regenerateScratchTokens() {
-		$scratchTokens = [];
-		for ( $i = 0; $i < 10; $i++ ) {
-			$scratchTokens[] = Base32::encode( random_bytes( 10 ) );
+		$codes = [];
+		for ( $i = 0; $i < self::RECOVERY_CODES_COUNT; $i++ ) {
+			$codes[] = Base32::encode( random_bytes( self::RECOVERY_CODE_LENGTH ) );
 		}
-		$this->recoveryCodes = $scratchTokens;
+		$this->recoveryCodes = $codes;
 	}
 
 	/**
@@ -219,6 +256,11 @@ class TOTPKey implements IAuthKey {
 	public function isScratchToken( $token ) {
 		$token = preg_replace( '/\s+/', '', $token );
 		return in_array( $token, $this->recoveryCodes, true );
+	}
+
+	/** @inheritDoc */
+	public function getModule(): string {
+		return TOTP::MODULE_NAME;
 	}
 
 	/**

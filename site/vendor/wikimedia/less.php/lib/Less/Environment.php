@@ -1,4 +1,6 @@
 <?php
+declare( strict_types = 1 );
+
 /**
  * @private
  */
@@ -22,9 +24,14 @@ class Less_Environment {
 	public $frames = [];
 	/** @var array */
 	public $importantScope = [];
+	/** @var bool */
 	public $inCalc = false;
+	/** @var bool */
 	public $mathOn = true;
+	/** @var bool|null */
+	public $firstSelector = null;
 
+	/** @var true[] */
 	private $calcStack = [];
 
 	/** @var Less_Tree_Media[] */
@@ -44,18 +51,23 @@ class Less_Environment {
 	 */
 	public $importVisitorOnceMap = [];
 
+	/** @var int */
 	public static $tabLevel = 0;
 
+	/** @var bool */
 	public static $lastRule = false;
 
-	public static $_noSpaceCombinators;
-
+	/** @var int */
 	public static $mixin_stack = 0;
 
+	/** @var bool */
+	public $compress = false;
+	/** @var int */
+	public $numPrecision = 8;
+	/** @var int */
 	public $math = self::MATH_PARENS_DIVISION;
 
-	public $importCallback = null;
-
+	/** @var true[] */
 	public $parensStack = [];
 
 	public const MATH_ALWAYS = 0;
@@ -71,12 +83,6 @@ class Less_Environment {
 		self::$tabLevel = 0;
 		self::$lastRule = false;
 		self::$mixin_stack = 0;
-
-		self::$_noSpaceCombinators = [
-			'' => true,
-			' ' => true,
-			'|' => true
-		];
 	}
 
 	/**

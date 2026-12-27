@@ -4,10 +4,12 @@ namespace MediaWiki\CheckUser\Tests\Integration\Services;
 
 use MediaWiki\CheckUser\Services\CheckUserLogService;
 use MediaWiki\Deferred\DeferredUpdates;
+use MediaWiki\Tests\Unit\Libs\Rdbms\AddQuoterMock;
 use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityValue;
 use MediaWikiIntegrationTestCase;
+use Wikimedia\Rdbms\IExpression;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
@@ -34,12 +36,10 @@ class CheckUserLogServiceTest extends MediaWikiIntegrationTestCase {
 			$this->getTestUser( 'checkuser' )->getUser(), $logType, $targetType, $target, $reason, $targetID
 		);
 		DeferredUpdates::doUpdates();
-		$this->assertSelect(
-			'cu_log',
-			$assertSelectFieldNames,
-			[],
-			[ $assertSelectFieldValues ]
-		);
+		$this->newSelectQueryBuilder()
+			->select( $assertSelectFieldNames )
+			->from( 'cu_log' )
+			->assertRowValue( $assertSelectFieldValues );
 	}
 
 	public function testPerformerIsIP() {
@@ -55,12 +55,12 @@ class CheckUserLogServiceTest extends MediaWikiIntegrationTestCase {
 		$object = $this->setUpObject();
 		$object->addLogEntry( $user, 'ipusers', 'ip', '127.0.0.1', 'test', 0 );
 		DeferredUpdates::doUpdates();
-		$this->assertSelect(
-			'cu_log',
-			[ 'cul_actor' ],
-			[],
-			[ [ $this->getServiceContainer()->getActorStore()->acquireActorId( $user, $this->getDb() ) ] ]
-		);
+		$this->newSelectQueryBuilder()
+			->select( 'cul_actor' )
+			->from( 'cu_log' )
+			->assertFieldValue(
+				$this->getServiceContainer()->getActorStore()->acquireActorId( $user, $this->getDb() )
+			);
 	}
 
 	/** @dataProvider provideAddLogEntryIPs */
@@ -123,7 +123,7 @@ class CheckUserLogServiceTest extends MediaWikiIntegrationTestCase {
 		$testUser = $this->getTestUser()->getUserIdentity();
 		$this->commonTestAddLogEntry(
 			'ipusers', 'user', $testUser->getName(), 'testing', $testUser->getId(),
-			[ 'cul_timestamp' ], [ $this->db->timestamp( $timestamp ) ]
+			[ 'cul_timestamp' ], [ $this->getDb()->timestamp( $timestamp ) ]
 		);
 	}
 
@@ -139,12 +139,10 @@ class CheckUserLogServiceTest extends MediaWikiIntegrationTestCase {
 		$testUser = $this->getTestUser( 'checkuser' )->getUser();
 		$object->addLogEntry( $testUser, 'ipusers', 'ip', '127.0.0.1', '', 0 );
 		DeferredUpdates::doUpdates();
-		$this->assertSelect(
-			'cu_log',
-			[ 'cul_actor' ],
-			[],
-			[ [ $testUser->getActorId() ] ]
-		);
+		$this->newSelectQueryBuilder()
+			->select( 'cul_actor' )
+			->from( 'cu_log' )
+			->assertFieldValue( $testUser->getActorId() );
 	}
 
 	/** @dataProvider provideAddLogEntryReasonId */
@@ -155,7 +153,7 @@ class CheckUserLogServiceTest extends MediaWikiIntegrationTestCase {
 		DeferredUpdates::doUpdates();
 		$commentQuery = $this->getServiceContainer()->getCommentStore()->getJoin( 'cul_reason' );
 		$commentQuery['tables'][] = 'cu_log';
-		$row = $this->db->newSelectQueryBuilder()
+		$row = $this->getDb()->newSelectQueryBuilder()
 			->fields( $commentQuery['fields'] )
 			->tables( $commentQuery['tables'] )
 			->joinConds( $commentQuery['joins'] )
@@ -168,7 +166,7 @@ class CheckUserLogServiceTest extends MediaWikiIntegrationTestCase {
 
 		$commentQuery = $this->getServiceContainer()->getCommentStore()->getJoin( 'cul_reason_plaintext' );
 		$commentQuery['tables'][] = 'cu_log';
-		$row = $this->db->newSelectQueryBuilder()
+		$row = $this->getDb()->newSelectQueryBuilder()
 			->fields( $commentQuery['fields'] )
 			->tables( $commentQuery['tables'] )
 			->joinConds( $commentQuery['joins'] )
@@ -209,9 +207,15 @@ class CheckUserLogServiceTest extends MediaWikiIntegrationTestCase {
 		$object = $this->setUpObject();
 		$testUser = $this->getTestUser()->getUser();
 		$this->assertTrue( $testUser->getUser()->isRegistered() );
+		$actualResult = $object->getTargetSearchConds( $testUser->getName() );
+		foreach ( $actualResult as &$result ) {
+			if ( $result instanceof IExpression ) {
+				$result = $result->toSql( new AddQuoterMock() );
+			}
+		}
 		$this->assertArrayEquals(
 			$this->getExpectedGetTargetSearchConds( 'user', $testUser->getId() ),
-			$object->getTargetSearchConds( $testUser->getName() ),
+			$actualResult,
 			false,
 			true,
 			'For an existing user the valid search cond should be returned.'
@@ -221,9 +225,15 @@ class CheckUserLogServiceTest extends MediaWikiIntegrationTestCase {
 	/** @dataProvider provideGetTargetSearchCondsIP */
 	public function testGetTargetSearchCondsIP( $target, $type, $start, $end ) {
 		$object = $this->setUpObject();
+		$actualResult = $object->getTargetSearchConds( $target );
+		foreach ( $actualResult as &$result ) {
+			if ( $result instanceof IExpression ) {
+				$result = $result->toSql( new AddQuoterMock() );
+			}
+		}
 		$this->assertArrayEquals(
 			$this->getExpectedGetTargetSearchConds( $type, null, $start, $end ),
-			$object->getTargetSearchConds( $target ),
+			$actualResult,
 			false,
 			true,
 			'Valid IP addresses should have associated search conditions.'
@@ -251,16 +261,16 @@ class CheckUserLogServiceTest extends MediaWikiIntegrationTestCase {
 		switch ( $type ) {
 			case 'ip':
 				return [
-					'cul_target_hex = ' . $this->db->addQuotes( $start ) . ' OR ' .
-					'(cul_range_end >= ' . $this->db->addQuotes( $start ) . ' AND ' .
-					'cul_range_start <= ' . $this->db->addQuotes( $start ) . ')'
+					"(cul_target_hex = '$start' OR " .
+					"(cul_range_end >= '$start' AND " .
+					"cul_range_start <= '$start'))"
 				];
 			case 'range':
 				return [
-					'(cul_target_hex >= ' . $this->db->addQuotes( $start ) . ' AND ' .
-					'cul_target_hex <= ' . $this->db->addQuotes( $end ) . ') OR ' .
-					'(cul_range_end >= ' . $this->db->addQuotes( $start ) . ' AND ' .
-					'cul_range_start <= ' . $this->db->addQuotes( $end ) . ')'
+					"((cul_target_hex >= '$start' AND " .
+					"cul_target_hex <= '$end') OR " .
+					"(cul_range_end >= '$start' AND " .
+					"cul_range_start <= '$end'))"
 				];
 			case 'user':
 				if ( $id === null ) {

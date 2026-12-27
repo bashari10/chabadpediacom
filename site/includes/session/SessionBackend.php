@@ -34,6 +34,7 @@ use MediaWiki\User\User;
 use MWRestrictions;
 use Psr\Log\LoggerInterface;
 use Wikimedia\AtEase\AtEase;
+use Wikimedia\IPUtils;
 use Wikimedia\ObjectCache\CachedBagOStuff;
 
 /**
@@ -711,10 +712,12 @@ final class SessionBackend {
 				] );
 			$this->user->setToken();
 			if ( !MediaWikiServices::getInstance()->getReadOnlyMode()->isReadOnly() ) {
-				// Promise that the token set here will be valid; save it at end of request
-				$user = $this->user;
-				DeferredUpdates::addCallableUpdate( static function () use ( $user ) {
-					$user->saveSettings();
+				// This ensures the user is coming from primary DB so that the
+				// DB write to save the token doesn't throw CAS error (T411804).
+				$userLatest = $this->user->getInstanceFromPrimary() ?? $this->user;
+				DeferredUpdates::addCallableUpdate( function () use ( $userLatest ) {
+					$userLatest->setToken( $this->user->getToken() );
+					$userLatest->saveSettings();
 				} );
 			}
 			$this->metaDirty = true;
@@ -777,12 +780,12 @@ final class SessionBackend {
 		}
 
 		// Save session data to store, if necessary
+		$userName = $this->user->getName();
 		$metadata = $origMetadata = [
 			'provider' => (string)$this->provider,
 			'providerMetadata' => $this->providerMetadata,
 			'userId' => $anon ? 0 : $this->user->getId(),
-			'userName' => MediaWikiServices::getInstance()->getUserNameUtils()
-				->isValid( $this->user->getName() ) ? $this->user->getName() : null,
+			'userName' => IPUtils::isIPAddress( $userName ) ? null : $userName,
 			'userToken' => $anon ? null : $this->user->getToken(),
 			'remember' => !$anon && $this->remember,
 			'forceHTTPS' => $this->forceHTTPS,

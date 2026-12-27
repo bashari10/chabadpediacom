@@ -20,6 +20,7 @@
 
 // phpcs:disable Generic.Arrays.DisallowLongArraySyntax,PSR2.Classes.PropertyDeclaration,MediaWiki.Usage.DirUsage
 // phpcs:disable Squiz.Scope.MemberVarScope.Missing,Squiz.Scope.MethodScope.Missing
+// phpcs:disable MediaWiki.Usage.StaticClosure.StaticClosure
 /**
  * Check PHP Version, as well as for composer dependencies in entry points,
  * and display something vaguely comprehensible in the event of a totally
@@ -78,6 +79,8 @@ class PHPVersionCheck {
 	 * Displays an error, if the installed PHP version does not meet the minimum requirement.
 	 */
 	function checkRequiredPHPVersion() {
+		// This value should match the PHP version specified in composer.json,
+		// .phan/config.php, and ScopeStructureTest.php
 		$minimumVersion = '8.1.0';
 
 		/**
@@ -105,15 +108,7 @@ class PHPVersionCheck {
 			$versionString .= ' (and not ' . implode( ', ', array_values( $knownBad ) ) . ')';
 
 			foreach ( $knownBad as $range ) {
-				// As we don't have composer at this point, we have to do our own version range checking.
-				if ( strpos( $range, '-' ) ) {
-					$passes = $passes && !(
-						version_compare( PHP_VERSION, trim( strstr( $range, '-', true ) ), '>=' )
-						&& version_compare( PHP_VERSION, trim( substr( strstr( $range, '-', false ), 1 ) ), '<' )
-					);
-				} else {
-					$passes = $passes && version_compare( PHP_VERSION, trim( $range ), '<>' );
-				}
+				$passes = $passes && !self::isVersionInRange( PHP_VERSION, $range );
 			}
 		}
 
@@ -148,6 +143,22 @@ HTML;
 				$cliText
 			);
 		}
+	}
+
+	/**
+	 * We do not have Composer at this point, so we must do our own version range check.
+	 *
+	 * @internal For use by tests only
+	 * @param string $version
+	 * @param string $range A single version, or an inclusive range like '1.2.3 - 1.2.5'
+	 * @return bool
+	 */
+	public static function isVersionInRange( $version, $range ) {
+		if ( strpos( $range, '-' ) ) {
+			return version_compare( $version, trim( strstr( $range, '-', true ) ), '>=' )
+				&& version_compare( $version, trim( substr( strstr( $range, '-' ), 1 ) ), '<=' );
+		}
+		return version_compare( $version, trim( $range ), '==' );
 	}
 
 	/**
@@ -186,18 +197,29 @@ HTML;
 		$missingExtensions = array();
 		foreach ( $this->functionsExtensionsMapping as $function => $extension ) {
 			if ( !function_exists( $function ) ) {
-				$missingExtensions[] = $extension;
+				$missingExtensions[] = array( $extension );
 			}
+		}
+
+		// Special case: either of those is required, but only on 32-bit systems (T391169)
+		if ( PHP_INT_SIZE < 8 && !extension_loaded( 'gmp' ) && !extension_loaded( 'bcmath' ) ) {
+			$missingExtensions[] = array( 'bcmath', 'gmp' );
 		}
 
 		if ( $missingExtensions ) {
 			$missingExtText = '';
 			$missingExtHtml = '';
 			$baseUrl = 'https://www.php.net';
-			foreach ( $missingExtensions as $ext ) {
-				$missingExtText .= " * $ext <$baseUrl/$ext>\n";
-				$missingExtHtml .= "<li><b>$ext</b> "
-					. "(<a href=\"$baseUrl/$ext\">more information</a>)</li>";
+			foreach ( $missingExtensions as $extNames ) {
+				$plaintextLinks = array();
+				$htmlLinks = array();
+				foreach ( $extNames as $ext ) {
+					$plaintextLinks[] = "$ext <$baseUrl/$ext>";
+					$htmlLinks[] = "<b>$ext</b> (<a href=\"$baseUrl/$ext\">more information</a>)";
+				}
+
+				$missingExtText .= ' * ' . implode( ' or ', $plaintextLinks ) . "\n";
+				$missingExtHtml .= "<li>" . implode( ' or ', $htmlLinks ) . "</li>";
 			}
 
 			$cliText = "Error: Missing one or more required PHP extensions. Please see\n"

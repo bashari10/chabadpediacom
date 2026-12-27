@@ -24,7 +24,7 @@ use Wikimedia\Tests\SerializationTestTrait;
 
 /**
  * @covers \MediaWiki\Parser\ParserOutput
- * @covers \Mediawiki\Parser\CacheTime
+ * @covers \MediaWiki\Parser\CacheTime
  * @group Database
  *        ^--- trigger DB shadowing because we are using Title magic
  */
@@ -495,12 +495,12 @@ EOF
 				[], $dedupText, <<<EOF
 <p>This is a test document.</p>
 <style data-mw-deduplicate="duplicate1">.Duplicate1 {}</style>
-<link rel="mw-deduplicated-inline-style" href="mw-data:duplicate1">
+<link rel="mw-deduplicated-inline-style" href="mw-data:duplicate1" />
 <style data-mw-deduplicate="duplicate2">.Duplicate2 {}</style>
-<link rel="mw-deduplicated-inline-style" href="mw-data:duplicate1">
-<link rel="mw-deduplicated-inline-style" href="mw-data:duplicate2">
+<link rel="mw-deduplicated-inline-style" href="mw-data:duplicate1" />
+<link rel="mw-deduplicated-inline-style" href="mw-data:duplicate2" />
 <style data-mw-not-deduplicate="duplicate1">.Duplicate1 {}</style>
-<link rel="mw-deduplicated-inline-style" href="mw-data:duplicate1">
+<link rel="mw-deduplicated-inline-style" href="mw-data:duplicate1" />
 <style data-mw-deduplicate="duplicate3">.Duplicate1 {}</style>
 <style>.Duplicate1 {}</style>
 EOF
@@ -1311,6 +1311,36 @@ EOF
 		$a->mergeInternalMetaDataFrom( $b );
 
 		$this->assertFieldValues( $a, $expected );
+	}
+
+	/**
+	 * @covers \MediaWiki\Parser\ParserOutput::collectMetadata
+	 * @covers \MediaWiki\Parser\ParserOutput::addImage
+	 */
+	public function testCollectMetadataSkipsInvalidImage() {
+		$source = new ParserOutput();
+		$source->addImage( '' );
+		$source->addImage( ' Invalid.jpg', false, false );
+		$source->addImage( "Invalid\nImage.jpg" );
+		$source->addImage( '0' );
+		$source->addImage( new TitleValue( NS_FILE, 'Valid.jpg' ), '20200101000000', 'ABCD' );
+		$target = new ParserOutput();
+
+		$source->collectMetadata( $target );
+
+		$this->assertEquals(
+			[
+				[
+					'link' => new TitleValue( NS_FILE, '0' ),
+				],
+				[
+					'time' => '20200101000000',
+					'sha1' => 'ABCD',
+					'link' => new TitleValue( NS_FILE, 'Valid.jpg' ),
+				],
+			],
+			$target->getLinkList( ParserOutputLinkTypes::MEDIA )
+		);
 	}
 
 	/**

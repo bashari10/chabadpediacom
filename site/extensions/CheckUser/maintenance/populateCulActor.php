@@ -20,8 +20,7 @@
 
 namespace MediaWiki\CheckUser\Maintenance;
 
-use LoggedUpdateMaintenance;
-use MediaWiki\MediaWikiServices;
+use MediaWiki\Maintenance\LoggedUpdateMaintenance;
 
 $IP = getenv( 'MW_INSTALL_PATH' );
 if ( $IP === false ) {
@@ -59,10 +58,10 @@ class PopulateCulActor extends LoggedUpdateMaintenance {
 	 * @inheritDoc
 	 */
 	protected function doDBUpdates() {
-		$services = MediaWikiServices::getInstance();
+		$services = $this->getServiceContainer();
 		$actorStore = $services->getActorStore();
 		$dbr = $services->getDBLoadBalancerFactory()->getReplicaDatabase( false, 'vslow' );
-		$dbw = $services->getDBLoadBalancerFactory()->getPrimaryDatabase();
+		$dbw = $this->getDB( DB_PRIMARY );
 		$batchSize = $this->getBatchSize();
 
 		$prevId = 0;
@@ -75,6 +74,11 @@ class PopulateCulActor extends LoggedUpdateMaintenance {
 
 		if ( !$maxId ) {
 			$this->output( "The cu_log table seems to be empty.\n" );
+			return true;
+		}
+
+		if ( !$dbw->fieldExists( 'cu_log', 'cul_user', __METHOD__ ) ) {
+			$this->output( "The cul_user field does not exist which is needed for migration.\n" );
 			return true;
 		}
 

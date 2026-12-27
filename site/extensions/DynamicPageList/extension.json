@@ -5,11 +5,11 @@
 		"[https://en.wikinews.org/wiki/User:Amgine Amgine]",
 		"[https://en.wikinews.org/wiki/User:IlyaHaykinson IlyaHaykinson]"
 	],
-	"url": "https://www.mediawiki.org/wiki/Extension:Intersection",
+	"url": "https://www.mediawiki.org/wiki/Extension:DynamicPageList",
 	"descriptionmsg": "intersection-desc",
 	"type": "parserhook",
 	"requires": {
-		"MediaWiki": ">= 1.37.0"
+		"MediaWiki": ">= 1.43"
 	},
 	"license-name": "GPL-2.0-or-later",
 	"AutoloadNamespaces": {
@@ -21,7 +21,13 @@
 		]
 	},
 	"Hooks": {
-		"ParserFirstCallInit": "MediaWiki\\Extension\\DynamicPageList\\Hooks::onParserFirstCallInit"
+		"ParserFirstCallInit": "main",
+		"ParserTestGlobals": "main"
+	},
+	"HookHandlers": {
+		"main": {
+			"class": "MediaWiki\\Extension\\DynamicPageList\\Hooks"
+		}
 	},
 	"TrackingCategories": [
 		"intersection-category"

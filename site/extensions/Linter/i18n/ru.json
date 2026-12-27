@@ -13,7 +13,12 @@
 			"Redredsonia",
 			"Stjn",
 			"Sunpriat",
-			"Vlad5250"
+			"Vlad5250",
+			"EneshTranslates",
+			"Engineer56",
+			"Shabe",
+			"Daisy40",
+			"Mitte27"
 		]
 	},
 	"linterrors": "Ошибки статического анализатора",
@@ -25,10 +30,12 @@
 	"linter-category-deletable-table-tag-desc": "На этих страницах есть теги таблицы, которые следует удалить.",
 	"linter-category-duplicate-ids": "Дублированные ID",
 	"linter-category-duplicate-ids-desc": "Эти страницы содержат элементы с дублированными ID-атрибутами.",
-	"linter-category-fostered": "Присвоенное содержимое",
-	"linter-category-fostered-desc": "На этих страницах находится присвоенное содержимое.",
+	"linter-category-fostered": "Вытесненное содержимое",
+	"linter-category-fostered-desc": "На этих страницах находится вытесненное содержимое.",
 	"linter-category-html5-misnesting": "Некорректно вложенный тег, который по-разному отображается в HTML5 и HTML4",
 	"linter-category-html5-misnesting-desc": "Эти некорректно вложенные теги имеют различное поведение в HTML5 и HTML4.",
+	"linter-category-night-mode-unaware-background-color": "Указанный вручную в стилях цвет фона присутствует без соответствующего цвета текста",
+	"linter-category-night-mode-unaware-background-color-desc": "На этих страницах есть указанный вручную в стилях цвет фона без указанного цвета текста, что неверно отображается в тёмном режиме",
 	"linter-category-misc-tidy-replacement-issues": "Различные проблемы",
 	"linter-category-misc-tidy-replacement-issues-desc": "На этих страницах есть другие проблемы, из-за которых они отображаются не так, как раньше",
 	"linter-category-misnested-tag": "Неверно вложенный тег",
@@ -88,6 +95,7 @@
 	"linter-pager-deletable-table-tag-details": "Тег таблицы, который следует удалить",
 	"linter-pager-details-header": "Дополнительная информация",
 	"linter-pager-duplicate-ids-details": "Дублированные ID",
+	"linter-pager-fostered-details": "Вытесненное содержимое",
 	"linter-pager-html5-misnesting-details": "Некорректная вложенность (не работает)",
 	"linter-pager-inline-media-caption-details": "Невидимая подпись",
 	"linter-pager-large-tables-details": "Слишком большая для мобильного устройства таблица",
@@ -99,6 +107,7 @@
 	"linter-pager-multi-colon-escape-details": "Многократное экранирование двоеточием",
 	"linter-pager-multiline-html-table-in-list-details": "Многострочная таблица HTML5 внутри списка",
 	"linter-pager-multiple-unclosed-formatting-tags-details": "Несколько незакрытых тегов форматирования на странице",
+	"linter-pager-night-mode-unaware-background-color-details": "Цвет фона, указанный внутристрочно, требует цвета текста",
 	"linter-pager-obsolete-tag-details": "Устаревший HTML-тег",
 	"linter-pager-pwrap-bug-workaround-details": "Решение ошибки обёртки абзаца",
 	"linter-pager-self-closed-tag-details": "Самозакрывающийся тег",
@@ -113,5 +122,6 @@
 	"linterrors-subpage": "Ошибки статического анализатора: $1",
 	"linterrors-summary": "<strong>Примечание:</strong> Показатели для категорий не являются точными подсчётами, а основаны на оценках.",
 	"multi-part-template-block": "Из нескольких шаблонов",
-	"pageinfo-linter": "Ошибки статического анализатора"
+	"pageinfo-linter": "Ошибки статического анализатора",
+	"pageinfo-linter-moreinfo": "Просмотреть подробную информацию об ошибках разметки."
 }

@@ -2,7 +2,10 @@
 	"@metadata": {
 		"authors": [
 			"A R King",
-			"TimumachtikanNawat"
+			"TimumachtikanNawat",
+			"AliciaMarroquín",
+			"Jose Antonio Guillen Landaverde",
+			"Luisrr77"
 		]
 	},
 	"vector-languages": "Tajtaketzalis",
@@ -11,10 +14,11 @@
 	"vector-action-addsection": "Yankwik temaj",
 	"vector-action-delete": "Shikishti",
 	"vector-action-move": "Shikijkwani",
+	"vector-action-protect": "Shiktajpia",
 	"vector-action-undelete": "Shalkwepa",
 	"vector-view-create": "Shikchiwa",
 	"vector-view-edit": "Shikpata",
-	"vector-view-history": "Ken mupatak",
+	"vector-view-history": "Shikita tay tikchiwtiwit",
 	"vector-view-view": "Shiamatachia",
 	"vector-view-viewsource": "Shikita ne codigoj",
 	"vector-more-actions": "Ukchupi",
@@ -22,7 +26,7 @@
 	"vector-feature-limited-width-name": "Patawak",
 	"vector-feature-limited-width-0-label": "Wey Patawak",
 	"vector-feature-limited-width-1-label": "Kia né",
-	"vector-feature-custom-font-size-name": "Tajtajkwilulchichin",
+	"vector-feature-custom-font-size-name": "Tamawawasualis",
 	"vector-feature-custom-font-size-0-label": "Chikitik",
 	"vector-feature-custom-font-size-1-label": "Kia né",
 	"vector-feature-custom-font-size-2-label": "Tumak",
@@ -32,6 +36,9 @@
 	"skin-theme-os-label": "Isel muchiwa",
 	"skin-theme-exclusion-notice": "Ini amat ishtikaya kipia tawil",
 	"vector-searchsuggest-containing": "Shiktemu amat iwan <strong class=\"cdx-typeahead-search__search-footer__query\">$1</strong>",
+	"vector-toc-label": "tajtaketzalis ijtik pal wiki",
+	"vector-toc-beginning": "pewalis",
+	"vector-anon-user-menu-pages": "Ajamat pal ne tamawawasuani ka kisat",
 	"vector-main-menu-label": "Achtu shulun",
 	"vector-feature-custom-font-size-exclusion-notice": "Ini amat ishtikaya yawi iwan chikitik tajkwilulchin",
 	"vector-page-tools-label": "Tay iwan?",

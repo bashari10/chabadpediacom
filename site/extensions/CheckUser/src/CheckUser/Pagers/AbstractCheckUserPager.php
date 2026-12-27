@@ -2,19 +2,19 @@
 
 namespace MediaWiki\CheckUser\CheckUser\Pagers;
 
-use ExtensionRegistry;
 use HtmlArmor;
-use IContextSource;
 use LogicException;
-use MediaWiki\Block\AbstractBlock;
 use MediaWiki\Block\DatabaseBlock;
 use MediaWiki\CheckUser\CheckUser\CheckUserPagerNavigationBuilder;
 use MediaWiki\CheckUser\CheckUser\Widgets\HTMLFieldsetCheckUser;
 use MediaWiki\CheckUser\CheckUserQueryInterface;
+use MediaWiki\CheckUser\HookHandler\Preferences;
 use MediaWiki\CheckUser\Services\CheckUserLogService;
 use MediaWiki\CheckUser\Services\CheckUserLookupUtils;
 use MediaWiki\CheckUser\Services\TokenQueryManager;
-use MediaWiki\Extension\GlobalBlocking\GlobalBlocking;
+use MediaWiki\Context\IContextSource;
+use MediaWiki\Context\RequestContext;
+use MediaWiki\Extension\GlobalBlocking\GlobalBlockingServices;
 use MediaWiki\Extension\TorBlock\TorExitNodes;
 use MediaWiki\Html\FormOptions;
 use MediaWiki\Html\Html;
@@ -23,20 +23,20 @@ use MediaWiki\Linker\LinkRenderer;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Navigation\PagerNavigationBuilder;
 use MediaWiki\Pager\RangeChronologicalPager;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\SpecialPage\SpecialPageFactory;
 use MediaWiki\Title\Title;
 use MediaWiki\Title\TitleValue;
 use MediaWiki\User\CentralId\CentralIdLookup;
+use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserGroupManager;
 use MediaWiki\User\UserGroupMembership;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityLookup;
 use MediaWiki\Utils\MWTimestamp;
-use RequestContext;
 use stdClass;
-use Wikimedia\Rdbms\Database\DbQuoter;
 use Wikimedia\Rdbms\FakeResultWrapper;
 use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IResultWrapper;
@@ -77,9 +77,6 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 
 	protected UserIdentity $target;
 
-	/** @var bool Should Special:CheckUser read from the new event tables. */
-	protected bool $eventTableReadNew;
-
 	/** @var bool Should Special:CheckUser display Client Hints data. */
 	protected bool $displayClientHints;
 
@@ -98,6 +95,7 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 	protected TemplateParser $templateParser;
 	protected UserFactory $userFactory;
 	protected CheckUserLookupUtils $checkUserLookupUtils;
+	private UserOptionsLookup $userOptionsLookup;
 
 	/**
 	 * @param FormOptions $opts
@@ -112,6 +110,7 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 	 * @param CheckUserLogService $checkUserLogService
 	 * @param UserFactory $userFactory
 	 * @param CheckUserLookupUtils $checkUserLookupUtils
+	 * @param UserOptionsLookup $userOptionsLookup
 	 * @param IContextSource|null $context
 	 * @param LinkRenderer|null $linkRenderer
 	 * @param ?int $limit
@@ -129,8 +128,9 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 		CheckUserLogService $checkUserLogService,
 		UserFactory $userFactory,
 		CheckUserLookupUtils $checkUserLookupUtils,
-		IContextSource $context = null,
-		LinkRenderer $linkRenderer = null,
+		UserOptionsLookup $userOptionsLookup,
+		?IContextSource $context = null,
+		?LinkRenderer $linkRenderer = null,
 		?int $limit = null
 	) {
 		$this->opts = $opts;
@@ -162,9 +162,6 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 
 		$this->mLimitsShown = array_map( 'ceil', $this->mLimitsShown );
 		$this->mLimitsShown = array_unique( $this->mLimitsShown );
-		$this->eventTableReadNew = boolval(
-			$this->getConfig()->get( 'CheckUserEventTablesMigrationStage' ) & SCHEMA_COMPAT_READ_NEW
-		);
 		$this->displayClientHints = $this->getConfig()->get( 'CheckUserDisplayClientHints' );
 
 		$this->userGroupManager = $userGroupManager;
@@ -175,6 +172,7 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 		$this->checkUserLogService = $checkUserLogService;
 		$this->userFactory = $userFactory;
 		$this->checkUserLookupUtils = $checkUserLookupUtils;
+		$this->userOptionsLookup = $userOptionsLookup;
 
 		$this->templateParser = new TemplateParser( __DIR__ . '/../../../templates' );
 
@@ -374,31 +372,34 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 	 */
 	protected function userBlockFlags( string $ip, UserIdentity $user ): array {
 		$flags = [];
-		// Needed because User::isBlockedGlobally doesn't seem to have a non User:: method.
-		$userObj = $this->userFactory->newFromUserIdentity( $user );
 
+		// Generate the block flag. Only one will be displayed, with the order of priority being local block, then
+		// global block, then tor exit node block, and finally the account having been previously blocked.
 		$block = DatabaseBlock::newFromTarget( $user, $ip );
 		if ( $block instanceof DatabaseBlock ) {
 			// Locally blocked
 			$flags[] = $this->getBlockFlag( $block );
-		} elseif (
-			$ip == $user->getName() &&
-			ExtensionRegistry::getInstance()->isLoaded( 'GlobalBlocking' ) &&
-			GlobalBlocking::getUserBlock(
-				$this->userFactory->newFromUserIdentity( $user ),
-				$ip
-			) instanceof AbstractBlock
-		) {
-			// Globally blocked IP
-			$flags[] = '<strong>(' . $this->msg( 'checkuser-gblocked' )->escaped() . ')</strong>';
-		} elseif (
+		} elseif ( ExtensionRegistry::getInstance()->isLoaded( 'GlobalBlocking' ) ) {
+			$globalBlockLookup = GlobalBlockingServices::wrap( MediaWikiServices::getInstance() )
+				->getGlobalBlockLookup();
+			$globalBlock = $globalBlockLookup->getGlobalBlockingBlock(
+				$ip ?: null, $this->centralIdLookup->centralIdFromLocalUser( $user )
+			);
+			if ( $globalBlock !== null ) {
+				// Globally blocked IP or user
+				$flags[] = '<strong>(' . $this->msg( 'checkuser-gblocked' )->escaped() . ')</strong>';
+			}
+		}
+
+		if (
+			!count( $flags ) &&
 			$ip == $user->getName() &&
 			ExtensionRegistry::getInstance()->isLoaded( 'TorBlock' ) &&
 			TorExitNodes::isExitNode( $ip )
 		) {
 			// Tor exit node
 			$flags[] = Html::rawElement( 'strong', [], '(' . $this->msg( 'checkuser-torexitnode' )->escaped() . ')' );
-		} elseif ( $this->userWasBlocked( $user->getName() ) ) {
+		} elseif ( !count( $flags ) && $this->userWasBlocked( $user->getName() ) ) {
 			// Previously blocked
 			$blocklog = $this->getLinkRenderer()->makeKnownLink(
 				SpecialPage::getTitleFor( 'Log' ),
@@ -426,7 +427,7 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 		}
 		// Check for extra user rights...
 		if ( $user->getId() ) {
-			if ( $userObj->isLocked() ) {
+			if ( $this->userFactory->newFromUserIdentity( $user )->isLocked() ) {
 				$flags[] = Html::rawElement(
 					'strong',
 					[ 'class' => 'mw-changeslist-links' ],
@@ -481,39 +482,6 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 			->useIndex( 'log_page_time' )
 			->caller( __METHOD__ )
 			->fetchField();
-	}
-
-	/**
-	 * @param string $target an IP address or CIDR range
-	 * @return bool
-	 * @deprecated Since 1.42. Use CheckUserLookupUtils::isValidIPOrRange instead.
-	 */
-	public static function isValidRange( string $target ): bool {
-		wfDeprecated( __METHOD__, '1.42' );
-		return MediaWikiServices::getInstance()->get( 'CheckUserLookupUtils' )->isValidIPOrRange( $target );
-	}
-
-	/**
-	 * Get the WHERE conditions for an IP address / range, optionally as a XFF.
-	 *
-	 * @param DbQuoter $quoter A DB quoter, which can be a IReadableDatabase instance if convenient.
-	 * @param string $target an IP address or CIDR range
-	 * @param bool $xfor True if searching on XFF IPs by IP address / range
-	 * @param string $table The table which will be used in the query these WHERE conditions
-	 * are used (array of valid options in self::RESULT_TABLES).
-	 * @return array|false array for valid conditions, false if invalid
-	 * @deprecated Since 1.42. Use CheckUserLookupUtils::getIpConds instead.
-	 */
-	public static function getIpConds(
-		DbQuoter $quoter, string $target, bool $xfor = false, string $table = self::CHANGES_TABLE
-	) {
-		wfDeprecated( __METHOD__, '1.42' );
-		$expr = MediaWikiServices::getInstance()->get( 'CheckUserLookupUtils' )
-			->getIPTargetExpr( $target, $xfor, $table );
-		if ( $expr === null ) {
-			return false;
-		}
-		return [ $expr ];
 	}
 
 	/** @inheritDoc */
@@ -595,9 +563,21 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 		if ( !$this->mResult->numRows() ) {
 			return null;
 		}
-		$collapseByDefault = $this->getConfig()->get( 'CheckUserCollapseCheckUserHelperByDefault' );
-		if ( is_int( $collapseByDefault ) ) {
+		$collapseByDefault = $this->userOptionsLookup
+			->getOption( $this->getUser(), 'checkuser-helper-table-collapse-by-default' );
+		if ( is_numeric( $collapseByDefault ) ) {
 			$collapseByDefault = $this->mResult->numRows() > $collapseByDefault;
+		} elseif ( $collapseByDefault === Preferences::CHECKUSER_HELPER_ALWAYS_COLLAPSE_BY_DEFAULT ) {
+			$collapseByDefault = true;
+		} elseif ( $collapseByDefault === Preferences::CHECKUSER_HELPER_NEVER_COLLAPSE_BY_DEFAULT ) {
+			$collapseByDefault = false;
+		} else {
+			// For Preferences::CHECKUSER_HELPER_USE_CONFIG_TO_COLLAPSE_BY_DEFAULT or any other value,
+			// use the value from the site config.
+			$collapseByDefault = $this->getConfig()->get( 'CheckUserCollapseCheckUserHelperByDefault' );
+			if ( is_int( $collapseByDefault ) ) {
+				$collapseByDefault = $this->mResult->numRows() > $collapseByDefault;
+			}
 		}
 		$fieldset = new HTMLFieldsetCheckUser( [], $this->getContext() );
 		$fieldset->outerClass = 'mw-checkuser-helper-fieldset';
@@ -712,7 +692,14 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 
 			$results = array_merge(
 				$results,
-				iterator_to_array( $this->mDb->select( $tables, $fields, $conds, $fname, $options, $join_conds ) )
+				iterator_to_array( $this->mDb->newSelectQueryBuilder()
+					->tables( $tables )
+					->fields( $fields )
+					->conds( $conds )
+					->caller( $fname )
+					->options( $options )
+					->joinConds( $join_conds )
+					->fetchResultSet() )
 			);
 		}
 		$results = $this->groupResultsByIndexField( $results );
@@ -753,12 +740,7 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 		// Copied, with modification, from IndexPager::buildQueryInfo
 		$fname = __METHOD__ . ' (' . $this->getSqlComment() . ')';
 		$queryInfo = [];
-		// Select data from all three tables when reading new, and only cu_changes when reading old.
-		$resultTables = self::RESULT_TABLES;
-		if ( $this->getConfig()->get( 'CheckUserEventTablesMigrationStage' ) & SCHEMA_COMPAT_READ_OLD ) {
-			$resultTables = [ self::CHANGES_TABLE ];
-		}
-		foreach ( $resultTables as $table ) {
+		foreach ( self::RESULT_TABLES as $table ) {
 			$info = $this->getQueryInfo( $table );
 			$tables = $info['tables'];
 			$fields = $info['fields'];

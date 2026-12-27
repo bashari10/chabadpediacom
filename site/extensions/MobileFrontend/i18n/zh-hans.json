@@ -78,7 +78,13 @@
 			"沈澄心",
 			"神樂坂秀吉",
 			"科劳",
-			"飞舞回堂前"
+			"飞舞回堂前",
+			"RyanCray88",
+			"Peterxy12",
+			"Gsdn",
+			"Peterxy",
+			"Ouclie",
+			"PacmanD"
 		]
 	},
 	"abusefilter-edit-builder-vars-user-mobile": "用户是否通过移动版界面编辑（$1）",
@@ -141,7 +147,7 @@
 	"mobile-frontend-editor-uploadenable": "请先上传一张照片以开始编辑。",
 	"mobile-frontend-editor-viewing-source-page": "<strong>查看</strong><span>$1</span><strong>的源代码</strong>",
 	"mobile-frontend-editor-wait": "正在发布编辑，请稍候。",
-	"mobile-frontend-editor-loading": "编辑器加载中……",
+	"mobile-frontend-editor-loading": "编辑器加载中…",
 	"mobile-frontend-editor-loadingtooslow": "连接太慢？",
 	"mobile-frontend-editor-loadbasiceditor": "切换到源代码编辑器",
 	"mobile-frontend-editor-toload": "现在将加载编辑器。如果您在几秒钟后仍然看见这条消息，请[$1 重新加载]页面。",
@@ -204,7 +210,7 @@
 	"mobile-frontend-settings-beta": "{{SITENAME}}测试",
 	"mobile-frontend-settings-save": "设置已保存。",
 	"mobile-frontend-terms-text": "使用条款",
-	"mobile-frontend-view": "手机版视图",
+	"mobile-frontend-view": "移动版视图",
 	"mobile-frontend-view-desktop": "桌面版",
 	"mobile-frontend-watchlist-a-z-empty-howto": "您目前没有监视任何页面。您的监视列表可以帮助您跟踪您感兴趣的页面。您可以点击星形图标以监视页面。",
 	"mobile-frontend-watchlist-a-z-empty-howto-alt": "请点击星形图标",

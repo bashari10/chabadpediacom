@@ -1,12 +1,18 @@
 <?php
+declare( strict_types = 1 );
+
 /**
  * @private
  */
 class Less_Tree_Variable extends Less_Tree {
 
+	/** @var string */
 	public $name;
+	/** @var int|null */
 	public $index;
+	/** @var array|null */
 	public $currentFileInfo;
+	/** @var bool */
 	public $evaluating = false;
 
 	/**
@@ -35,7 +41,12 @@ class Less_Tree_Variable extends Less_Tree {
 		}
 
 		if ( $this->evaluating ) {
-			throw new Less_Exception_Compiler( "Recursive variable definition for " . $name, null, $this->index, $this->currentFileInfo );
+			throw new Less_Exception_Compiler(
+				"Recursive variable definition for " . $name,
+				null,
+				$this->index,
+				$this->currentFileInfo
+			);
 		}
 
 		$this->evaluating = true;
@@ -64,7 +75,12 @@ class Less_Tree_Variable extends Less_Tree {
 			return $variable;
 		}
 
-		throw new Less_Exception_Compiler( "variable " . $name . " is undefined in file " . $this->currentFileInfo["filename"], null, $this->index, $this->currentFileInfo );
+		throw new Less_Exception_Compiler(
+			"variable " . $name . " is undefined in file " . $this->currentFileInfo["filename"],
+			null,
+			$this->index,
+			$this->currentFileInfo
+		);
 	}
 
 }

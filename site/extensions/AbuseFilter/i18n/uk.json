@@ -29,7 +29,8 @@
 			"Vlad5250",
 			"Ата",
 			"Максим Підліснюк",
-			"Тест"
+			"Тест",
+			"MonX94"
 		]
 	},
 	"abusefilter-desc": "Застосовує до редагувань автоматичні евристики.",
@@ -260,7 +261,7 @@
 	"abusefilter-edit-action-degroup": "Виключити користувача з усіх привілейованих груп",
 	"abusefilter-edit-action-block": "Заблокувати користувача та/або IP-адресу",
 	"abusefilter-edit-action-blocktalk": "Заблокувати користувачеві та/або IP-адресі можливість редагувати власну сторінку обговорення",
-	"abusefilter-edit-action-throttle": "Уживати заходи тільки тільки тоді, коли користувач переходить межу",
+	"abusefilter-edit-action-throttle": "Уживати заходи тільки тоді, коли користувач переходить межу",
 	"abusefilter-edit-action-rangeblock": "Заблокувати відповідний IP-діапазон, з якого працює користувач",
 	"abusefilter-edit-action-tag": "Позначити зміну для подальшої перевірки",
 	"abusefilter-edit-throttle-count": "Кількість дозволених дій:",
@@ -578,7 +579,7 @@
 	"abusefilter-examine-vars": "Змінні, створені для цієї зміни",
 	"abusefilter-examine-test": "Перевірити цю зміну у фільтрі",
 	"abusefilter-examine-test-button": "Випробувати фільтр",
-	"abusefilter-examine-match": "Ця змін підпадає під фільтр.",
+	"abusefilter-examine-match": "Ця зміна підпадає під фільтр.",
 	"abusefilter-examine-nomatch": "Ця зміна не підпадає під фільтр.",
 	"abusefilter-examine-syntaxerror": "Синтаксична помилка у фільтрі",
 	"abusefilter-examine-notfound": "Вказану вами зміну не знайдено.",

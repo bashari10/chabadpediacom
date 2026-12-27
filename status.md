@@ -7,7 +7,7 @@
 > ⚠️ **תוסף מקומי חדש: `extensions/ForeignThumbCompat`** (וקטע בסוף LocalSettings.php). בלעדיו כל התמונות מ־chabadpedia.co.il נשברות, כי 1.43.15 דורשת `iiprop=thumburls` והאתר בעברית עדיין על 1.43.1. להסיר אחרי שהוא ישודרג.
 > TemplateStylesExtender עלה מ־1.2.2 ל־3.1.0 (הישן מפיל דפים בגרסה החדשה). התוספים שהותקנו בנפרד עודכנו ל־REL1_43. בלי תיקיות `.git` (נשמרו ב־`~/upgrade-1.43.15/gits`).
 > **חזרה לאחור:** הקוד הישן ב־`~/backups/old-site-1.43.1-2026-12-27` (בלי `images/` ו־`sitemap/`, שהועברו לאתר החדש); מסד הנתונים ב־`~/backups/pre-upgrade-2026-12-27/db-final.sql.gz`. שחזור המסד ימחק עריכות שנעשו אחרי השדרוג.
-> לא הועתקו: `xmlrpc.php`, `readme.html`, `license.txt` (WordPress), `AdminControlFlags`, `MinervaNeue1`, ותיקיית ה־CTRL-X. לא נבדק: מראה בדפדפן, והעלאת קובץ דרך הממשק (האחסון עצמו נבדק). העותק `site/` במאגר הזה עדיין של הקוד הישן.
+> לא הועתקו: `xmlrpc.php`, `readme.html`, `license.txt` (WordPress), `AdminControlFlags`, `MinervaNeue1`, ותיקיית ה־CTRL-X. לא נבדק: מראה בדפדפן, והעלאת קובץ דרך הממשק (האחסון עצמו נבדק). העותק `site/` במאגר הזה עודכן ל־1.43.15, עם סיסמאות ומפתחות ממוסכים.
 
 > **סשן 27.12.2026: התקנת WikiSEO (בקשת שרגא), בדיקת Maps** ✅ WikiSEO נבדק מול האתר החי
 > `extensions/WikiSEO` מ־REL1_43, קומיט `88e45b6` (Gerrit של ויקימדיה), הועתק בלי `.git`. בסוף LocalSettings.php: ‏OpenGraph, ‏Twitter, ‏SchemaOrg ותיאור אוטומטי. `WikiSeoOverwritePageImage` נשאר כבוי. גיבוי: `~/backups/LocalSettings.php.bak_2026-12-27_203856`. ביטול: להסיר את הבלוק מסוף הקובץ.

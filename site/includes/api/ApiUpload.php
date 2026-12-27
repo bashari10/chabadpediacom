@@ -221,8 +221,31 @@ class ApiUpload extends ApiBase {
 
 		// Calling a different API module depending on whether the file was stashed is less than optimal.
 		// In fact, calling API modules here at all is less than optimal. Maybe it should be refactored.
+
+		// TODO: Reduce to what is needed
+		//
+		// Prior to May 2026 this used ApiQueryImageInfo::getPropertyNames to fetch "all" properties
+		// (except "uploadwarning"). It was frozen to avoid adding "thumburls" (T426246) and become
+		// more intentional. Figuring out what's needed is hard due to many levels of indirection,
+		// including mediawiki.Upload.js and mediawiki.Upload.BookletLayout (via API action=upload)
+		// and UploadBase::getSessionStatus (via getUploadImageInfo, UploadJobTrait, UploadFromUrlJob).
+		$iiprops = [
+			'timestamp',
+			'canonicaltitle',
+			'url',
+			'size',
+			'dimensions',
+			'sha1',
+			'mime',
+			'thumbmime',
+			'metadata',
+			'commonmetadata',
+			'extmetadata',
+			'bitdepth',
+			'badfile',
+		];
 		if ( $stashFile ) {
-			$imParam = ApiQueryStashImageInfo::getPropertyNames();
+			$imParam = $iiprops;
 			$info = ApiQueryStashImageInfo::getInfo(
 				$stashFile,
 				array_fill_keys( $imParam, true ),
@@ -230,7 +253,15 @@ class ApiUpload extends ApiBase {
 			);
 		} else {
 			$localFile = $upload->getLocalFile();
-			$imParam = ApiQueryImageInfo::getPropertyNames();
+			$imParam = [
+				...$iiprops,
+				'user',
+				'userid',
+				'comment',
+				'parsedcomment',
+				'mediatype',
+				'archivename',
+			];
 			$info = ApiQueryImageInfo::getInfo(
 				$localFile,
 				array_fill_keys( $imParam, true ),
@@ -519,10 +550,10 @@ class ApiUpload extends ApiBase {
 	 *   - When 'optional', only add a 'stashfailed' key to the data and return null.
 	 *     Use this when some error happened for a non-stash upload and we're stashing the file
 	 *     only to save the client the trouble of re-uploading it.
-	 * @param array|null &$data API result to which to add the information
+	 * @param array &$data API result to which to add the information
 	 * @return string|null File key
 	 */
-	private function performStash( $failureMode, &$data = null ) {
+	private function performStash( $failureMode, &$data = [] ) {
 		$isPartial = (bool)$this->mParams['chunk'];
 		try {
 			$status = $this->mUpload->tryStashFile( $this->getUser(), $isPartial );
@@ -596,6 +627,7 @@ class ApiUpload extends ApiBase {
 	 * @return never
 	 */
 	private function dieRecoverableError( $errors, $parameter = null ) {
+		$data = [];
 		$this->performStash( 'optional', $data );
 
 		if ( $parameter ) {

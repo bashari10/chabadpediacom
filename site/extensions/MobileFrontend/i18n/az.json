@@ -12,7 +12,8 @@
 			"Vugar 1981",
 			"Wertuose",
 			"Şeyx Şamil",
-			"Gadir"
+			"Gadir",
+			"Əkrəm"
 		]
 	},
 	"abusefilter-edit-builder-vars-user-mobile": "İstifadəçinin mobil interfeys vasitəsilə redaktə edib-etməməsi ($1)",
@@ -25,7 +26,7 @@
 	"mobile-frontend-edit-signup-action": "<strong>{{SITENAME}} layihəsinin inkişafına kömək edin.</strong><br />Redaktə etmək üçün qeydiyyatdan keçin.",
 	"mobile-frontend-editor-anon": "Daxil olmadan redaktə et",
 	"mobile-frontend-editor-anonwarning": "<strong>Diqqət:</strong> Siz sistemə daxil olmamısınız. Hər hansı dəyişiklik etsəniz, sizin IP ünvanınız hər kəsə görünəcək. Əgər <strong>daxil olsanız</strong> və ya <strong>hesab yaratsanız</strong>, redaktələriniz sizin istifadəçi adınıza yazılacaq və başqa üstünlüklər də qazanacaqsınız.",
-	"mobile-frontend-editor-autocreatewarning": "<strong>Xəbərdarlıq:</strong> Siz daxil olmamısınız. Redaktə etdikdən sonra sizin üçün müvəqqəti hesab yaradılacaq. [[$1|Ətraflı məlumat]]. Bu hesabın müddəti bitdikdən sonra bildirişləri almağa davam etmək və digər funksiyalara daxil olmaq üçün <strong>daxil olun</strong> və ya <strong>hesab yaradın</strong> .",
+	"mobile-frontend-editor-autocreatewarning": "<strong>Xəbərdarlıq:</strong> Siz daxil olmamısınız. Redaktə etdikdən sonra sizin üçün müvəqqəti hesab yaradılacaq. [[$1|Ətraflı məlumat]]. Bu hesabın müddəti bitdikdən sonra bildirişləri almağa davam etmək və digər funksiyalara daxil olmaq üçün <strong>daxil olun</strong> və ya <strong>hesab yaradın</strong>.",
 	"mobile-frontend-editor-blocked-drawer-action-login": "Daxil ol",
 	"mobile-frontend-drawer-arrow-label": "Bağla",
 	"mobile-frontend-editor-blocked-drawer-action-ok": "Oldu",
@@ -72,7 +73,7 @@
 	"mobile-frontend-editor-summary": "Qısa izah:",
 	"mobile-frontend-editor-switch-editor": "Redaktoru dəyiş",
 	"mobile-frontend-editor-switch-visual-editor": "Vizual redaktəyə keç",
-	"mobile-frontend-editor-uploadenable": "Redaktəni aktivləşdirmək üçün əvvəlcə şəkil yükləyin.",
+	"mobile-frontend-editor-uploadenable": "Redaktəni aktivləşdirmək üçün əvvəlcə fayl yükləyin.",
 	"mobile-frontend-editor-viewing-source-page": "<span>$1 </span><strong>səhifəsinin mənbə koduna bax</strong>",
 	"mobile-frontend-editor-wait": "Redaktə yayımlanır, gözləyin.",
 	"mobile-frontend-editor-loading": "Redaktor yüklənir…",
@@ -115,7 +116,7 @@
 	"mobile-frontend-last-modified-with-user-years": "[$4 Sonuncu {{GENDER:$1|redaktə}} {{PLURAL:$3|$3 il}} əvvəl] {{PLURAL:$5|[$6 $2]|0=anonim istifadəçi}} tərəfindən edilib",
 	"mobile-frontend-main-menu": "Ana səhifə",
 	"mobile-frontend-main-menu-settings-heading": "Nizamlamalar",
-	"mobile-frontend-media-details": "Detallar",
+	"mobile-frontend-media-details": "Ətraflı",
 	"mobile-frontend-media-license-link": "Lisenziya məlumatı",
 	"mobile-frontend-media-load-fail-message": "Bu şəkli yükləyərkən xəta baş verdi.",
 	"mobile-frontend-media-load-fail-retry": "Yenilə",

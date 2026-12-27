@@ -240,21 +240,6 @@ class AbuseFilterViewEdit extends AbuseFilterView {
 	}
 
 	/**
-	 * @param string|\Wikimedia\Message\MessageSpecifier $msg
-	 */
-	private function showUnrecoverableError( $msg ): void {
-		$out = $this->getOutput();
-
-		$out->addHTML( Html::errorBox( $this->msg( $msg )->parseAsBlock() ) );
-		$href = $this->getTitle()->getFullURL();
-		$btn = new OOUI\ButtonWidget( [
-			'label' => $this->msg( 'abusefilter-return' )->text(),
-			'href' => $href
-		] );
-		$out->addHTML( $btn );
-	}
-
-	/**
 	 * Builds the full form for edit filters, adding it to the OutputPage. This method can be called in 5 different
 	 * situations, for a total of 5 different data sources for $filterObj and $actions:
 	 *  1 - View the result of importing a filter
@@ -1271,9 +1256,9 @@ class AbuseFilterViewEdit extends AbuseFilterView {
 			$newFilter->setTimestamp( $origFilter->getTimestamp() );
 		}
 
-		$newFilter->setName( trim( $request->getVal( 'wpFilterDescription' ) ) );
-		$newFilter->setRules( trim( $request->getVal( 'wpFilterRules' ) ) );
-		$newFilter->setComments( trim( $request->getVal( 'wpFilterNotes' ) ) );
+		$newFilter->setName( trim( $request->getVal( 'wpFilterDescription' ) ?? '' ) );
+		$newFilter->setRules( trim( $request->getVal( 'wpFilterRules' ) ?? '' ) );
+		$newFilter->setComments( trim( $request->getVal( 'wpFilterNotes' ) ?? '' ) );
 
 		$newFilter->setGroup( $request->getVal( 'wpFilterGroup', 'default' ) );
 

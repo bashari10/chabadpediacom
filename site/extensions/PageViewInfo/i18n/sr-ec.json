@@ -3,10 +3,9 @@
 		"authors": [
 			"BadDog",
 			"Milicevic01",
-			"Obsuser"
+			"Obsuser",
+			"Aca"
 		]
 	},
-	"pvi-month-count": "Прикази странице у последњих 30 дана",
-	"pvi-close": "Затвори",
-	"pvi-range": "$1 — $2"
+	"pvi-month-count": "Прикази странице у последњих 30 дана"
 }

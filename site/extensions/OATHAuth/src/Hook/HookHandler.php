@@ -2,10 +2,13 @@
 
 namespace MediaWiki\Extension\OATHAuth\Hook;
 
+use BadMethodCallException;
 use MediaWiki\Auth\AuthenticationRequest;
 use MediaWiki\Config\Config;
+use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\OATHAuth\OATHAuth;
 use MediaWiki\Extension\OATHAuth\OATHUserRepository;
+use MediaWiki\Message\Message;
 use MediaWiki\Permissions\Hook\GetUserPermissionsErrorsHook;
 use MediaWiki\Permissions\Hook\UserGetRightsHook;
 use MediaWiki\Permissions\PermissionManager;
@@ -17,11 +20,9 @@ use MediaWiki\User\Hook\UserEffectiveGroupsHook;
 use MediaWiki\User\User;
 use MediaWiki\User\UserGroupManager;
 use MediaWiki\User\UserGroupMembership;
-use Message;
 use OOUI\ButtonWidget;
 use OOUI\HorizontalLayout;
 use OOUI\LabelWidget;
-use RequestContext;
 
 class HookHandler implements
 	AuthChangeFormFieldsHook,
@@ -85,6 +86,7 @@ class HookHandler implements
 			'persistent' => false,
 			'autocomplete' => 'one-time-code',
 			'spellcheck' => false,
+			'help-message' => 'oathauth-auth-token-help-ui',
 		];
 		return true;
 	}
@@ -197,6 +199,18 @@ class HookHandler implements
 	 * @param string[] &$groups Current effective groups
 	 */
 	public function onUserEffectiveGroups( $user, &$groups ) {
+		// If the user has 2FA disabled, don't leak that information to other users (T412061)
+		try {
+			if ( !$user->equals( RequestContext::getMain()->getUser() ) ) {
+				return;
+			}
+		} catch ( BadMethodCallException ) {
+			// If we got this exception, it means we are in a session-less entry point.
+			// Treat this as if the current user is not the same as $user, and don't expose
+			// $user's potential lack of 2FA
+			return;
+		}
+
 		$disabledGroups = $this->getDisabledGroups( $user, $groups );
 		if ( $disabledGroups ) {
 			$groups = array_diff( $groups, $disabledGroups );

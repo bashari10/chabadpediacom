@@ -6,7 +6,10 @@
 			"Joseph",
 			"MrSchipunov",
 			"MuratTheTurkish",
-			"SaldırganSincap"
+			"SaldırganSincap",
+			"Pedian4169",
+			"Leo",
+			"HakanIST"
 		]
 	},
 	"nstab-data": "Veri",
@@ -53,6 +56,7 @@
 	"jsonconfig-type-name-localized": "yerelleştirilmiş",
 	"jsonconfig-type-name-number": "sayı",
 	"jsonconfig-type-name-boolean": "boole",
+	"jsonconfig-use-category": "JsonConfig uzantısını kullanan sayfalar",
 	"jsonconfig-license": "$1 altındaki veriler.",
 	"jsonconfig-license-not-set": "Bu sayfayı düzenlediğinizde, katkınızı <code>licence</code> alanında belirtilen lisansa göre bırakmayı kabul edersiniz.",
 	"jsonconfig-license-name-CC0-1.0": "Creative Commons Zero",
@@ -60,9 +64,9 @@
 	"jsonconfig-license-name-dl-de-by-1.0": "Veri lisansı Almanya – atıf – Sürüm 1.0",
 	"jsonconfig-license-name-dl-de-by-2.0": "Veri lisansı Almanya – atıf – sürüm 2.0",
 	"jsonconfig-license-name-GeoNutzV": "Coğrafi Veri lisansı Almanya",
-	"jsonconfig-license-copyrightwarning": "Değişiklikleri kaydederek [https://foundation.wikimedia.org/wiki/Terms_of_Use Kullanım Şartları]'nı kabul etmiş olursunuz ve katkınızı [{{int:jsonconfig-license-url-$1}} {{int:jsonconfig-license-name-$1}}].",
-	"jsonconfig-license-copyrightwarning-license-unset": "Değişiklikleri yayımlayarak [https://foundation.wikimedia.org/wiki/Terms_of_Use Kullanım Şartları]'nı kabul edersiniz ve <code>licence</code> alanında belirtilen lisansa göre katkınızı geri dönülmez şekilde bırakmayı kabul edersiniz.",
-	"jsonconfig-license-notice": "'''Not:''' Bu sayfayı düzenlediğinizde, katkınızı [{{int:jsonconfig-license-url-$1}} {{int:jsonconfig-license-name-$1}}] altında bırakmayı kabul edersiniz.",
+	"jsonconfig-license-copyrightwarning": "Değişiklikleri yayımlayarak, katkınızı [{{int:jsonconfig-license-url-$1}} {{int:jsonconfig-license-name-$1}}] lisansının şartlarına göre yayımlamayı kabul etmiş olursunuz.",
+	"jsonconfig-license-copyrightwarning-license-unset": "Değişiklikleri yayımlayarak, katkınızı <code>licence</code> alanında belirtilen lisansa göre özgür bırakmayı kabul etmiş olursunuz.",
+	"jsonconfig-license-notice": "'''Not:''' Bu sayfayı düzenlediğinizde, katkınızı [{{int:jsonconfig-license-url-$1}} {{int:jsonconfig-license-name-$1}}] lisansının şartlarına göre yayımlamayı kabul etmiş olursunuz.",
 	"jsonconfig-license-notice-license-unset": "'''Not:''' Bu sayfayı düzenlediğinizde, katkınızı <code>licence</code> alanında belirtilen lisansa göre bırakmayı kabul edersiniz.",
 	"right-jsonconfig-flush": "API ile JsonConfig'i değiştir",
 	"action-jsonconfig-flush": "API ile JsonConfig'i değiştir"

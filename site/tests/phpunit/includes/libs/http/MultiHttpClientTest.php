@@ -169,6 +169,22 @@ class MultiHttpClientTest extends MediaWikiIntegrationTestCase {
 		}
 	}
 
+	/**
+	 * Regression test for T441514
+	 */
+	public function testMultiHttpClientRequestHeadersAreStrings() {
+		$httpRequest = $this->getHttpRequest( StatusValue::newGood( 200 ), 200 );
+		$httpRequest->expects( $this->atLeastOnce() )
+			->method( 'setHeader' )
+			->with( $this->isType( IsType::TYPE_STRING ), $this->isType( IsType::TYPE_STRING ) );
+		$this->setService( 'HttpRequestFactory', $this->mockHttpRequestFactory( $httpRequest ) );
+
+		$this->createClient()->run( [
+			'method' => 'PURGE',
+			'url' => 'http://example.test',
+		] );
+	}
+
 	public static function provideMultiHttpTimeout() {
 		return [
 			'default 10/30' => [
@@ -270,7 +286,6 @@ class MultiHttpClientTest extends MediaWikiIntegrationTestCase {
 		// support pass-by-reference (T287318)
 		$class = new ReflectionClass( MultiHttpClient::class );
 		$func = $class->getMethod( 'useReverseProxy' );
-		$func->setAccessible( true );
 		$req = [
 			'url' => 'https://example.org/path?query=string',
 		];
@@ -284,7 +299,6 @@ class MultiHttpClientTest extends MediaWikiIntegrationTestCase {
 		// support pass-by-reference (T287318)
 		$class = new ReflectionClass( MultiHttpClient::class );
 		$func = $class->getMethod( 'normalizeRequests' );
-		$func->setAccessible( true );
 		$reqs = [
 			[ 'GET', 'https://example.org/path?query=string' ],
 			[
@@ -445,7 +459,6 @@ class MultiHttpClientTest extends MediaWikiIntegrationTestCase {
 	public function testNormalizeIllegalHeader( bool $valid, array $headers ) {
 		$class = new ReflectionClass( MultiHttpClient::class );
 		$func = $class->getMethod( 'getCurlHandle' );
-		$func->setAccessible( true );
 		$req = [
 			'method' => 'GET',
 			'url' => 'http://localhost:1234',
@@ -480,7 +493,6 @@ class MultiHttpClientTest extends MediaWikiIntegrationTestCase {
 		// support pass-by-reference (T287318)
 		$class = new ReflectionClass( MultiHttpClient::class );
 		$func = $class->getMethod( 'normalizeRequests' );
-		$func->setAccessible( true );
 		$reqs = [
 			[ 'GET', 'https://example.org/path?query=string' ],
 		];

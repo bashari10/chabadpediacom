@@ -1088,7 +1088,7 @@ config-schema:
             @since 1.26
     SVGConverters:
         default:
-            ImageMagick: '$path/convert -background "#ffffff00" -thumbnail $widthx$height\! $input PNG:$output'
+            ImageMagick: '$path/convert -background "#ffffff00" $input -thumbnail $widthx$height\! PNG:$output'
             sodipodi: '$path/sodipodi -z -w $width -f $input -e $output'
             inkscape: '$path/inkscape -z -w $width -f $input -e $output'
             batik: 'java -Djava.awt.headless=true -jar $path/batik-rasterizer.jar -w $width -d $output $input'
@@ -1371,6 +1371,31 @@ config-schema:
             Defines what namespaces thumbnails will be displayed for in Special:Search.
             This is the list of namespaces for which thumbnails (or a placeholder in
             the absence of a thumbnail) will be shown:
+    ThumbnailSteps:
+        default: null
+        type:
+            - array
+            - 'null'
+        description: |-
+            Array of image widths used as steps for thumbnail sizes.
+            Requested thumbnail widths are rounded up to the nearest step
+            The thumbnail with smallest step that has larger value than requested will be shown
+            but it will be downsized via HTML values.
+            It increases the bandwidth to the users by serving slightly large thumbnail sizes they
+            have requested but it will save resources by de-duplicating thumbnail generation and storage.
+            Note that these steps are "best effort" and MediaWiki might decide to use the requested size
+            for any reason.
+            @see MediaWiki\Media\ImageHandler::getSteppedThumbWidth
+            @since 1.43.7
+    ThumbnailStepsRatio:
+        default: null
+        type:
+            - number
+            - 'null'
+        description: |-
+            Ratio of images that will use the thumbnail steps
+            This is to allow for gradual roll out of thumbnail steps. It should be a number between 0 and 1.
+            The precision of this value is up to 0.001, anything below that will be ignored.
     ThumbnailBuckets:
         default: null
         type:
@@ -1531,6 +1556,7 @@ config-schema:
         description: |-
             Site admin email address.
             Defaults to "wikiadmin@$wgServerName" (in Setup.php).
+            @see $wgHTTPUserAgentContact
     PasswordSender:
         default: false
         description: |-
@@ -4516,7 +4542,7 @@ config-schema:
             @since 1.36
     ReauthenticateTime:
         default:
-            default: 300
+            default: 3600
         type: object
         additionalProperties:
             type: integer
@@ -4611,8 +4637,8 @@ config-schema:
             B: { class: MediaWiki\Password\MWSaltedPassword }
             pbkdf2-legacyA: { class: MediaWiki\Password\LayeredParameterizedPassword, types: [A, pbkdf2] }
             pbkdf2-legacyB: { class: MediaWiki\Password\LayeredParameterizedPassword, types: [B, pbkdf2] }
-            bcrypt: { class: MediaWiki\Password\BcryptPassword, cost: 9 }
-            pbkdf2: { class: MediaWiki\Password\Pbkdf2PasswordUsingOpenSSL, algo: sha512, cost: '30000', length: '64' }
+            bcrypt: { class: MediaWiki\Password\BcryptPassword, cost: 12 }
+            pbkdf2: { class: MediaWiki\Password\Pbkdf2PasswordUsingOpenSSL, algo: sha512, cost: '220000', length: '64' }
             argon2: { class: MediaWiki\Password\Argon2Password, algo: auto }
         type: object
         description: |-
@@ -5047,7 +5073,7 @@ config-schema:
         mergeStrategy: array_plus_2d
         default:
             '*': { createaccount: true, read: true, edit: true, createpage: true, createtalk: true, viewmyprivateinfo: true, editmyprivateinfo: true, editmyoptions: true }
-            user: { move: true, move-subpages: true, move-rootuserpages: true, move-categorypages: true, movefile: true, read: true, edit: true, createpage: true, createtalk: true, upload: true, reupload: true, reupload-shared: true, minoredit: true, editmyusercss: true, editmyuserjson: true, editmyuserjs: true, editmyuserjsredirect: true, sendemail: true, applychangetags: true, changetags: true, editcontentmodel: true, viewmywatchlist: true, editmywatchlist: true }
+            user: { move: true, move-subpages: true, move-rootuserpages: true, move-categorypages: true, movefile: true, read: true, edit: true, createpage: true, createtalk: true, upload: true, reupload: true, reupload-shared: true, minoredit: true, editmyusercss: true, editmyuserjson: true, editmyuserjs: true, editmyuserjsredirect: true, sendemail: true, applychangetags: true, changetags: true, editcontentmodel: true, viewmywatchlist: true, editmywatchlist: true, userrights-limited: true }
             autoconfirmed: { autoconfirmed: true, editsemiprotected: true }
             bot: { bot: true, autoconfirmed: true, editsemiprotected: true, nominornewtalk: true, autopatrol: true, suppressredirect: true, apihighlimits: true }
             sysop: { block: true, createaccount: true, delete: true, bigdelete: true, deletedhistory: true, deletedtext: true, undelete: true, editinterface: true, editsitejson: true, edituserjson: true, import: true, importupload: true, move: true, move-subpages: true, move-rootuserpages: true, move-categorypages: true, patrol: true, autopatrol: true, protect: true, editprotected: true, rollback: true, upload: true, reupload: true, reupload-shared: true, unwatchedpages: true, autoconfirmed: true, editsemiprotected: true, ipblock-exempt: true, blockemail: true, markbotedits: true, apihighlimits: true, browsearchive: true, noratelimit: true, movefile: true, unblockself: true, suppressredirect: true, mergehistory: true, managechangetags: true, deletechangetags: true }
@@ -5140,6 +5166,8 @@ config-schema:
             ```
             This allows users in the '*' group (i.e. any user) to remove themselves from
             any group that they happen to be in.
+            The user also needs the 'userrights-limited' right for these settings to
+            have an effect.
     GroupsRemoveFromSelf:
         default: {  }
         type: object
@@ -5336,6 +5364,9 @@ config-schema:
             ```
             $wgRemoveGroups['sysop'] = [ 'sysop', 'bot' ];
             ```
+            The user making the change also needs the 'userrights-limited' right for
+            these settings to have an effect. Users with the 'userrights' right can
+            add and remove all groups.
     RemoveGroups:
         default: {  }
         type: object
@@ -5896,6 +5927,12 @@ config-schema:
             This should be set in LocalSettings.php, otherwise $wgSecretKey will
             be used.
             @since 1.27
+    EnableUnsafeXsltOption:
+        default: false
+        description: |-
+            Enable the deprecated xslt option in the Action API.
+            This is unsafe and allows users with the editinterface right to perform XSS.
+            @see https://phabricator.wikimedia.org/T401995
     CookieExpiration:
         default: 2592000
         description: 'Default cookie lifetime, in seconds. Setting to 0 makes all cookies session-only.'
@@ -6468,8 +6505,10 @@ config-schema:
         description: 'Fully specified path to git binary'
     GitRepositoryViewers:
         default:
-            'https://(?:[a-z0-9_]+@)?gerrit.wikimedia.org/r/(?:p/)?(.*)': 'https://gerrit.wikimedia.org/g/%R/+/%H'
-            'ssh://(?:[a-z0-9_]+@)?gerrit.wikimedia.org:29418/(.*)': 'https://gerrit.wikimedia.org/g/%R/+/%H'
+            'https://(?:[a-z0-9_]+@)?gerrit\.wikimedia\.org/r/(?:p/)?(.*)': 'https://gerrit.wikimedia.org/g/%R/+/%H'
+            'ssh://(?:[a-z0-9_]+@)?gerrit\.wikimedia\.org:29418/(.*)': 'https://gerrit.wikimedia.org/g/%R/+/%H'
+            'https://github\.com/(.*?)(\.git)?': 'https://github.com/$1/commit/%H'
+            'git@github\.com:(.*?)(\.git)?': 'https://github.com/$1/commit/%H'
         type: object
         description: |-
             Map GIT repository URLs to viewer URLs to provide links in Special:Version
@@ -7745,26 +7784,6 @@ config-schema:
         description: |-
             Additional REST API Route files.
             A common usage is to enable development/experimental endpoints only on test wikis.
-    RestSandboxSpecs:
-        default: {  }
-        type: object
-        additionalProperties:
-            type: object
-            properties: { url: { type: string, format: url }, name: { type: string }, msg: { type: string, description: 'a message key' } }
-            required: [url]
-        description: |-
-            A list of OpenAPI specs to be made available for exploration on
-            Special:RestSandbox. If none are given, Special:RestSandbox is disabled.
-            This is an associative array, arbitrary spec IDs to spec descriptions.
-            Each spec description is an array with the following keys:
-            - url: the URL that will return the OpenAPI spec.
-            - name: the name of the API, to be shown on Special:RestSandbox.
-              Ignored if msg is given.
-            - msg: a message key for the name of the API, to be shown on
-              Special:RestSandbox.
-            @unstable Introduced in 1.43. We may want to rename or change this to
-            accommodate the need to list external APIs in a central discovery
-            document.
     MaxShellMemory:
         default: 307200
         description: 'Maximum amount of virtual memory available to shell processes under linux, in KiB.'
@@ -7886,6 +7905,22 @@ config-schema:
         description: |-
             Timeout for HTTP requests done internally for transwiki imports, in seconds.
             @since 1.29
+    HTTPUserAgentContact:
+        default: false
+        type:
+            - string
+            - boolean
+        description: |-
+            Contact URL and/or email address in the User-Agent header of outgoing HTTP requests
+            This defaults to $wgCanonicalServer and is placed in parentheses after
+            `MediaWiki/{MW_VERSION}` in the default user agent string for all outgoing HTTP
+            requests, including via HttpRequestFactory, ForeignAPIRepo, and MultiHttpClient.
+            If you operate an intranet wiki, or a wiki farm with many different domain, it is
+            recommended to override this and set a fixed public homepage or email address instead.
+            @since 1.47 (also backported to 1.43.10, 1.45.5, 1.46.1)
+            @see $wgEmergencyContact
+            @see MediaWiki\Http\HttpRequestFactory::getUserAgent
+            @see https://www.mediawiki.org/wiki/InstantCommons#User-Agent_Policy
     AsyncHTTPTimeout:
         default: 25
         description: 'Timeout for Asynchronous (background) HTTP requests, in seconds.'
@@ -8028,7 +8063,7 @@ config-schema:
             For details about what data is sent, see: https://www.mediawiki.org/wiki/Manual:$wgPingback
             For the pingback privacy policy, see:
             https://wikimediafoundation.org/wiki/MediaWiki_Pingback_Privacy_Statement
-            Aggregate pingback data is available at: https://pingback.wmflabs.org/
+            Aggregate pingback data is available at: https://pingback.wmcloud.org/
             @since 1.28
     OriginTrials:
         default: []

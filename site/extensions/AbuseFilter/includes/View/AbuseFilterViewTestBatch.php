@@ -2,19 +2,17 @@
 
 namespace MediaWiki\Extension\AbuseFilter\View;
 
-use LogEventsList;
-use LogPage;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Extension\AbuseFilter\AbuseFilterChangesList;
 use MediaWiki\Extension\AbuseFilter\AbuseFilterPermissionManager;
 use MediaWiki\Extension\AbuseFilter\EditBox\EditBoxBuilderFactory;
 use MediaWiki\Extension\AbuseFilter\EditBox\EditBoxField;
+use MediaWiki\Extension\AbuseFilter\FilterUtils;
 use MediaWiki\Extension\AbuseFilter\Parser\RuleCheckerFactory;
 use MediaWiki\Extension\AbuseFilter\VariableGenerator\VariableGeneratorFactory;
 use MediaWiki\Html\Html;
 use MediaWiki\HTMLForm\HTMLForm;
 use MediaWiki\Linker\LinkRenderer;
-use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Title\Title;
 use RecentChange;
 use Wikimedia\Rdbms\LBFactory;
@@ -240,7 +238,8 @@ class AbuseFilterViewTestBatch extends AbuseFilterView {
 
 		$action = $formData['TestAction'] !== '0' ? $formData['TestAction'] : false;
 		$conds[] = $this->buildTestConditions( $dbr, $action );
-		$conds = array_merge( $conds, $this->buildVisibilityConditions( $dbr, $this->getAuthority() ) );
+		$authority = $this->getAuthority();
+		$conds = array_merge( $conds, $this->buildVisibilityConditions( $dbr, $authority ) );
 
 		$res = $dbr->newSelectQueryBuilder()
 			->tables( $rcQuery['tables'] )
@@ -264,27 +263,13 @@ class AbuseFilterViewTestBatch extends AbuseFilterView {
 		$ruleChecker->toggleConditionLimit( false );
 		foreach ( $res as $row ) {
 			$rc = RecentChange::newFromRow( $row );
-			if ( !$formData['ShowNegative'] ) {
-				$type = (int)$rc->getAttribute( 'rc_type' );
-				$deletedValue = (int)$rc->getAttribute( 'rc_deleted' );
-				if (
-					(
-						$type === RC_LOG &&
-						!LogEventsList::userCanBitfield(
-							$deletedValue,
-							LogPage::SUPPRESSED_ACTION | LogPage::SUPPRESSED_USER,
-							$contextUser
-						)
-					) || (
-						$type !== RC_LOG &&
-						!RevisionRecord::userCanBitfield( $deletedValue, RevisionRecord::SUPPRESSED_ALL, $contextUser )
-					)
-				) {
-					// If the RC is deleted, the user can't see it, and we're only showing matches,
-					// always skip this row. If ShowNegative is true, we can still show the row
-					// because we won't tell whether it matches the given filter.
-					continue;
-				}
+			if ( !$formData['ShowNegative'] &&
+				!$this->afPermManager::hasRCEntryAccess( $rc, $authority )
+			) {
+				// If the RC is deleted, the user can't see it, and we're only showing matches,
+				// always skip this row. If ShowNegative is true, we can still show the row
+				// because we won't tell whether it matches the given filter.
+				continue;
 			}
 
 			$varGenerator = $this->varGeneratorFactory->newRCGenerator( $rc, $contextUser );
@@ -298,8 +283,7 @@ class AbuseFilterViewTestBatch extends AbuseFilterView {
 			$result = $ruleChecker->checkConditions( $this->testPattern )->getResult();
 
 			if ( $result || $formData['ShowNegative'] ) {
-				// Stash result in RC item
-				$rc->filterResult = $result;
+				$changesList->setRCResult( $rc, $result );
 				$rc->counter = $counter++;
 				$output .= $changesList->recentChangesLine( $rc, false );
 			}
@@ -325,14 +309,26 @@ class AbuseFilterViewTestBatch extends AbuseFilterView {
 			&& is_numeric( $this->mParams[1] )
 		) {
 			$dbr = $this->lbFactory->getReplicaDatabase();
-			$pattern = $dbr->newSelectQueryBuilder()
-				->select( 'af_pattern' )
+			$row = $dbr->newSelectQueryBuilder()
+				->select( [ 'af_pattern', 'af_hidden' ] )
 				->from( 'abuse_filter' )
 				->where( [ 'af_id' => intval( $this->mParams[1] ) ] )
 				->caller( __METHOD__ )
-				->fetchField();
-			if ( $pattern !== false ) {
-				$this->testPattern = $pattern;
+				->fetchRow();
+			if ( $row !== false ) {
+				// Do not load the rules of a protected filter if the user cannot view
+				// protected variables. The rules can be protected also when they do not
+				// contain protected variables now (T442018).
+				if (
+					FilterUtils::isProtected( (int)$row->af_hidden ) &&
+					!$this->afPermManager->canViewProtectedVariables( $this->getAuthority() )
+				) {
+					$this->getOutput()->addHtml(
+						Html::errorBox( $this->msg( 'abusefilter-test-protectedvarerr' )->parse() )
+					);
+				} else {
+					$this->testPattern = $row->af_pattern;
+				}
 			}
 		}
 	}

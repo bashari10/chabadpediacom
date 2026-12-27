@@ -334,12 +334,23 @@ class SyntaxHighlight extends ExtensionTagHandler implements
 			$options['linenostart'] = (int)$args['start'];
 		}
 
-		if ( !empty( $args['linelinks'] ) ) {
-			$options['linespans'] = $args['linelinks'];
+		if (
+			!empty( $args['linelinks'] )
+			// Protect against injecting arbitrary Pygmentize options, as those are separated with commas
+			&& !str_contains( $args['linelinks'], ',' )
+		) {
+			$options['linespans'] = htmlspecialchars( $args['linelinks'] );
 		}
 
 		if ( $isInline ) {
 			$options['nowrap'] = 1;
+		}
+
+		// Pygments' raw token lexer writes token names into HTML attributes
+		// unescaped; don't let MIME/HTTP Content-Type dispatch select it.
+		if ( stripos( $code, 'x-pygments-tokens' ) !== false ) {
+			$status->value = self::plainCodeWrap( $code, $isInline );
+			return $status;
 		}
 
 		$cache = MediaWikiServices::getInstance()->getMainWANObjectCache();

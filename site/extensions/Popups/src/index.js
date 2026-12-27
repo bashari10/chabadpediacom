@@ -1,7 +1,3 @@
-/**
- * @module popups
- */
-
 import * as Redux from 'redux';
 import * as ReduxThunk from 'redux-thunk';
 
@@ -26,7 +22,10 @@ import { previewTypes, getPreviewType,
 import setUserConfigFlags from './setUserConfigFlags';
 import { registerGatewayForPreviewType, getGatewayForPreviewType } from './gateway';
 import { FETCH_START_DELAY, FETCH_COMPLETE_TARGET_DELAY } from './constants';
-
+/**
+ * @module popups
+ * @private
+ */
 const EXCLUDED_LINK_SELECTORS = [
 	'.extiw',
 	// ignore links that point to the same article
@@ -38,6 +37,7 @@ const EXCLUDED_LINK_SELECTORS = [
 	'.mw-cite-backlink a',
 	'.oo-ui-buttonElement-button',
 	'.ve-ce-surface a', // T259889
+	'.ext-discussiontools-init-timestamplink',
 	'.cancelLink a',
 	// T198652: lists to hash fragments are ignored.
 	// Note links that include the path will still trigger a hover,
@@ -56,8 +56,6 @@ const EXCLUDED_LINK_SELECTORS = [
  *
  * @param {string} topic
  * @param {Object} data
- *
- * @global
  */
 
 /**

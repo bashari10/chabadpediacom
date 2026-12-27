@@ -11,7 +11,8 @@
 			"NGC 54",
 			"Paloi Sciurala",
 			"Strainu",
-			"Tanea.d"
+			"Tanea.d",
+			"SlartibartfastT"
 		]
 	},
 	"skinname-vector": "Vector",
@@ -42,6 +43,7 @@
 	"vector-jumptocontent": "Sari la conținut",
 	"vector-more-actions": "Mai mult",
 	"vector-appearance-label": "Aspect",
+	"vector-appearance-tooltip": "Schimbă aspectul mărimii fontului, lățimii și culorii paginii",
 	"vector-feature-limited-width-name": "Lățime",
 	"vector-feature-limited-width-0-label": "Lat",
 	"vector-feature-limited-width-1-label": "Standard",
@@ -66,6 +68,7 @@
 	"vector-toc-collapsible-button-label": "Comută cuprinsul",
 	"vector-main-menu-label": "Meniul principal",
 	"vector-feature-custom-font-size-exclusion-notice": "Această pagină folosește mereu mărime mică pentru font",
+	"vector-feature-limited-width-exclusion-notice": "Conținutul este cât se poate de lat pentru fereastra browserului dvs.",
 	"vector-page-tools-label": "Unelte",
 	"vector-page-tools-general-label": "General",
 	"vector-page-tools-actions-label": "Acțiuni",

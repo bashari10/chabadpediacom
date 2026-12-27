@@ -3,9 +3,9 @@
 namespace MediaWiki\CheckUser\CheckUser\Pagers;
 
 use HtmlArmor;
-use IContextSource;
 use LogEventsList;
 use LogFormatter;
+use LogFormatterFactory;
 use LogicException;
 use LogPage;
 use ManualLogEntry;
@@ -23,6 +23,7 @@ use MediaWiki\CheckUser\Services\UserAgentClientHintsLookup;
 use MediaWiki\CheckUser\Services\UserAgentClientHintsManager;
 use MediaWiki\CommentFormatter\CommentFormatter;
 use MediaWiki\CommentStore\CommentStore;
+use MediaWiki\Context\IContextSource;
 use MediaWiki\Html\FormOptions;
 use MediaWiki\Html\Html;
 use MediaWiki\Linker\Linker;
@@ -33,6 +34,7 @@ use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\SpecialPage\SpecialPageFactory;
 use MediaWiki\Title\Title;
 use MediaWiki\User\CentralId\CentralIdLookup;
+use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\UserEditTracker;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserGroupManager;
@@ -77,6 +79,7 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 	private CommentStore $commentStore;
 	private UserAgentClientHintsLookup $clientHintsLookup;
 	private UserAgentClientHintsFormatter $clientHintsFormatter;
+	private LogFormatterFactory $logFormatterFactory;
 
 	/**
 	 * @param FormOptions $opts
@@ -100,6 +103,8 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 	 * @param CommentStore $commentStore
 	 * @param UserAgentClientHintsLookup $clientHintsLookup
 	 * @param UserAgentClientHintsFormatter $clientHintsFormatter
+	 * @param LogFormatterFactory $logFormatterFactory
+	 * @param UserOptionsLookup $userOptionsLookup
 	 * @param IContextSource|null $context
 	 * @param LinkRenderer|null $linkRenderer
 	 * @param ?int $limit
@@ -126,14 +131,16 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 		CommentStore $commentStore,
 		UserAgentClientHintsLookup $clientHintsLookup,
 		UserAgentClientHintsFormatter $clientHintsFormatter,
-		IContextSource $context = null,
-		LinkRenderer $linkRenderer = null,
+		LogFormatterFactory $logFormatterFactory,
+		UserOptionsLookup $userOptionsLookup,
+		?IContextSource $context = null,
+		?LinkRenderer $linkRenderer = null,
 		?int $limit = null
 	) {
 		parent::__construct( $opts, $target, $logType, $tokenQueryManager,
 			$userGroupManager, $centralIdLookup, $dbProvider, $specialPageFactory,
 			$userIdentityLookup, $checkUserLogService, $userFactory, $checkUserLookupUtils,
-			$context, $linkRenderer, $limit );
+			$userOptionsLookup, $context, $linkRenderer, $limit );
 		$this->checkType = SpecialCheckUser::SUBTYPE_GET_ACTIONS;
 		$this->logger = LoggerFactory::getInstance( 'CheckUser' );
 		$this->xfor = $xfor;
@@ -145,6 +152,7 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 		$this->commentStore = $commentStore;
 		$this->clientHintsLookup = $clientHintsLookup;
 		$this->clientHintsFormatter = $clientHintsFormatter;
+		$this->logFormatterFactory = $logFormatterFactory;
 		$this->preCacheMessages();
 		$this->mGroupByDate = true;
 	}
@@ -172,7 +180,7 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 		$user = new UserIdentityValue( $row->user ?? 0, $user_text );
 		// Get a ManualLogEntry instance if the row is a log entry
 		$logEntry = null;
-		if ( $row->type == RC_LOG && $this->eventTableReadNew && $row->log_type ) {
+		if ( $row->type == RC_LOG && $row->log_type ) {
 			$logEntry = $this->checkUserLookupUtils->getManualLogEntryFromRow( $row, $user );
 		}
 		// Userlinks
@@ -218,14 +226,13 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 			// Add any block information
 			$templateParams['flags'] = $this->flagCache[$row->user_text];
 		}
-		$templateParams['actionText'] = $this->getActionText( $row, $logEntry );
+		$templateParams['actionText'] = $this->getActionText( $logEntry );
 		// Comment
 		if ( $row->type == RC_EDIT || $row->type == RC_NEW ) {
 			$templateParams['comment'] = $this->formattedRevisionComments[$row->this_oldid] ?? '';
 		} else {
-			// If we have a log entry, then check if the comment is hidden in the log entry. Otherwise, we should be
-			// okay to display it (because the checks for the comment being hidden for an edit is done in the lines
-			// above).
+			// If this is a log entry, then check if the comment is hidden in the log entry. Otherwise, we should be
+			// okay to display it.
 			$commentVisible = $logEntry === null ||
 				LogEventsList::userCan( $row, LogPage::DELETED_COMMENT, $this->getAuthority() );
 			if ( $commentVisible ) {
@@ -276,20 +283,20 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 	/**
 	 * Gets the actiontext associated with the given $row.
 	 *
-	 * @param stdClass $row The database row
 	 * @param ManualLogEntry|null $logEntry The log entry associated with this row, otherwise null.
 	 * @return string The actiontext
 	 */
-	private function getActionText( stdClass $row, ?ManualLogEntry $logEntry ): string {
-		if ( $logEntry !== null ) {
-			// Log action text taken from the LogFormatter for the entry being displayed.
-			$logFormatter = LogFormatter::newFromEntry( $logEntry );
-			$logFormatter->setAudience( LogFormatter::FOR_THIS_USER );
-			return $logFormatter->getActionText();
-		} else {
-			// Action text, hackish ...
-			return $this->commentFormatter->format( $row->actiontext ?? '' );
+	private function getActionText( ?ManualLogEntry $logEntry ): string {
+		// If there is no associated ManualLogEntry, then this is not a log event and by extension there is no action
+		// text.
+		if ( $logEntry === null ) {
+			return '';
 		}
+
+		// Log action text taken from the LogFormatter for the entry being displayed.
+		$logFormatter = $this->logFormatterFactory->newFromEntry( $logEntry );
+		$logFormatter->setAudience( LogFormatter::FOR_THIS_USER );
+		return $logFormatter->getActionText();
 	}
 
 	/**
@@ -305,7 +312,7 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 		if ( $row->type == RC_LOG ) {
 			$title = Title::makeTitle( $row->namespace, $row->title );
 			$links['log'] = '';
-			if ( $this->eventTableReadNew && isset( $row->log_id ) && $row->log_id ) {
+			if ( isset( $row->log_id ) && $row->log_id ) {
 				$links['log'] = Html::rawElement( 'span', [],
 					$this->getLinkRenderer()->makeKnownLink(
 						SpecialPage::getTitleFor( 'Log' ),
@@ -315,29 +322,37 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 					)
 				);
 			}
-			// Hide the 'logs' link if the page is a username and the current authority does not have permission to see
-			// the username in question (T361479).
-			$hidden = false;
-			if ( $title->getNamespace() === NS_USER ) {
+
+			// Hide the 'logs' link if the user cannot see the log target, or if the target is a userpage for a
+			// user the viewing user cannot see in (either via the log author being hidden or in general)
+			$logsLinkHidden = false;
+			if ( $logEntry !== null ) {
+				$logsLinkHidden = !LogEventsList::userCanBitfield(
+					$logEntry->getDeleted(),
+					LogPage::DELETED_ACTION,
+					$this->getContext()->getAuthority()
+				);
+			}
+			if ( !$logsLinkHidden && $title->getNamespace() === NS_USER ) {
 				$user = $this->userFactory->newFromName( $title->getBaseText() );
 				if ( $logEntry !== null && $performer->getName() === $title->getText() ) {
 					// If the username of the performer is the same as the title, we can also check whether the
 					// performer of the log entry is hidden.
-					$hidden = !LogEventsList::userCanBitfield(
+					$logsLinkHidden = !LogEventsList::userCanBitfield(
 						$logEntry->getDeleted(),
 						LogPage::DELETED_USER,
 						$this->getContext()->getAuthority()
 					);
 				}
-				if ( $user !== null && !$hidden ) {
+				if ( $user !== null && !$logsLinkHidden ) {
 					// If LogEventsList::userCanBitfield said the log entry isn't hidden, then also check if the user
 					// is hidden in general (via a block with 'hideuser' set).
 					// LogEventsList::userCanBitfield can return false while this is true for events from
 					// cu_private_event, as log_deleted is always 0 for those rows (as they cannot be revision deleted).
-					$hidden = $user->isHidden() && !$this->getAuthority()->isAllowed( 'hideuser' );
+					$logsLinkHidden = $user->isHidden() && !$this->getAuthority()->isAllowed( 'hideuser' );
 				}
 			}
-			if ( !$hidden ) {
+			if ( !$logsLinkHidden ) {
 				$links['log'] .= Html::rawElement( 'span', [],
 					$this->getLinkRenderer()->makeKnownLink(
 						SpecialPage::getTitleFor( 'Log' ),
@@ -347,6 +362,7 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 					)
 				);
 			}
+
 			// Only add the log related links if we have any to add. There may be none for cu_private_event rows when
 			// the username listed as the title is blocked with 'hideuser' enabled.
 			if ( $links['log'] !== '' ) {
@@ -422,7 +438,7 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 		} else {
 			$this->logger->warning(
 				__METHOD__ . ': Expected array from SpecialCheckUserGetLinksFromRow $links param,'
-				. ' but received ' . gettype( $links )
+				. ' but received ' . get_debug_type( $links )
 			);
 			return '';
 		}
@@ -513,7 +529,6 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 			'fields' => [
 				'namespace' => 'cuc_namespace',
 				'title' => 'cuc_title',
-				'actiontext' => 'cuc_actiontext',
 				'timestamp' => 'cuc_timestamp',
 				'minor' => 'cuc_minor',
 				'page_id' => 'cuc_page_id',
@@ -526,7 +541,7 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 				'actor' => 'cuc_actor',
 				'user' => 'actor_user',
 				'user_text' => 'actor_name',
-				// Needed for rows with cuc_type as RC_LOG.
+				// Needed for rows with cuc_type other than RC_NEW or RC_EDIT (such as RC_FLOW if Flow is installed).
 				'comment_text',
 				'comment_data',
 			],
@@ -537,11 +552,6 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager {
 			] + $commentQuery['joins'],
 			'options' => [],
 		];
-		// When reading new, only select results from cu_changes that are
-		// for read new (defined as those with cuc_only_for_read_old set to 0).
-		if ( $this->eventTableReadNew ) {
-			$queryInfo['conds']['cuc_only_for_read_old'] = 0;
-		}
 		// When displaying Client Hints data, add the reference type and reference ID to each row.
 		if ( $this->displayClientHints ) {
 			$queryInfo['fields']['client_hints_reference_id'] =

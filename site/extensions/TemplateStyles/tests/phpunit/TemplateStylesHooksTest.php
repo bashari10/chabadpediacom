@@ -1,12 +1,15 @@
 <?php
 
+use MediaWiki\Content\ContentHandler;
+use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\TemplateStyles\Hooks as TemplateStylesHooks;
 use MediaWiki\Extension\TemplateStyles\TemplateStylesContent;
-use MediaWiki\MediaWikiServices;
+use MediaWiki\MainConfigNames;
+use MediaWiki\Parser\ParserOptions;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
-use Wikimedia\AtEase\AtEase;
 use Wikimedia\CSS\Parser\Parser as CSSParser;
 
 /**
@@ -57,9 +60,9 @@ class TemplateStylesHooksTest extends MediaWikiLangTestCase {
 	 * @param array $expect
 	 */
 	public function testOnRegistration( $textModelsToParse, $autoParseContent, $expect ) {
-		$this->setMwGlobals( [
-			'wgTextModelsToParse' => $textModelsToParse,
-			'wgTemplateStylesAutoParseContent' => $autoParseContent,
+		$this->overrideConfigValues( [
+			MainConfigNames::TextModelsToParse => $textModelsToParse,
+			'TemplateStylesAutoParseContent' => $autoParseContent,
 		] );
 
 		global $wgTextModelsToParse;
@@ -91,15 +94,15 @@ class TemplateStylesHooksTest extends MediaWikiLangTestCase {
 	 * @dataProvider provideOnContentHandlerDefaultModelFor
 	 */
 	public function testOnContentHandlerDefaultModelFor( $ns, $title, $expect ) {
-		$this->setMwGlobals( [
-			'wgTemplateStylesNamespaces' => [
+		$this->overrideConfigValues( [
+			'TemplateStylesNamespaces' => [
 				10 => true,
 				2 => false,
 				3000 => true,
 				3002 => true,
 				3006 => false,
 			],
-			'wgNamespacesWithSubpages' => [
+			MainConfigNames::NamespacesWithSubpages => [
 				10 => true,
 				2 => true,
 				3000 => true,
@@ -143,10 +146,10 @@ class TemplateStylesHooksTest extends MediaWikiLangTestCase {
 	public function testTag(
 		ParserOptions $popt, $getTextOptions, $wikitext, $expect, $globals = []
 	) {
-		$this->setMwGlobals( $globals + [
-			'wgScriptPath' => '',
-			'wgScript' => '/index.php',
-			'wgArticlePath' => '/wiki/$1',
+		$this->overrideConfigValues( $globals + [
+			MainConfigNames::ScriptPath => '',
+			MainConfigNames::Script => '/index.php',
+			MainConfigNames::ArticlePath => '/wiki/$1',
 		] );
 
 		$oldCurrentRevisionRecordCallback = $popt->setCurrentRevisionRecordCallback(
@@ -166,7 +169,7 @@ class TemplateStylesHooksTest extends MediaWikiLangTestCase {
 			}
 		);
 
-		$services = MediaWikiServices::getInstance();
+		$services = $this->getServiceContainer();
 		$parser = $services->getParserFactory()->create();
 		$parser->firstCallInit();
 		if ( !in_array( 'templatestyles', $parser->getTags(), true ) ) {
@@ -187,7 +190,8 @@ class TemplateStylesHooksTest extends MediaWikiLangTestCase {
 		$popt2 = ParserOptions::newFromContext( RequestContext::getMain() );
 
 		$popt3 = ParserOptions::newFromContext( RequestContext::getMain() );
-		AtEase::quietCall( [ $popt3, 'setWrapOutputClass' ], false );
+		// phpcs:ignore Generic.PHP.NoSilencedErrors.Discouraged
+		@$popt3->setWrapOutputClass( false );
 
 		return [
 			'Tag without src' => [
@@ -236,7 +240,7 @@ class TemplateStylesHooksTest extends MediaWikiLangTestCase {
 				$popt, [],
 				'<templatestyles src="TemplateStyles test/styles1.css" />',
 				"<div class=\"mw-content-ltr templatestyles-test\" lang=\"en\" dir=\"ltr\"></div>",
-				[ 'wgTemplateStylesDisable' => true ],
+				[ 'TemplateStylesDisable' => true ],
 			],
 			'Replaced content (which includes sanitization errors)' => [
 				$popt, [],
@@ -274,10 +278,10 @@ class TemplateStylesHooksTest extends MediaWikiLangTestCase {
 				// phpcs:disable Generic.Files.LineLength
 				trim( '
 <div class="mw-content-ltr templatestyles-test" lang="en" dir="ltr"><style data-mw-deduplicate="TemplateStyles:r{{REV:styles1.css}}/templatestyles-test">.templatestyles-test .foo{color:blue}</style>
-<link rel="mw-deduplicated-inline-style" href="mw-data:TemplateStyles:r{{REV:styles1.css}}/templatestyles-test">
+<link rel="mw-deduplicated-inline-style" href="mw-data:TemplateStyles:r{{REV:styles1.css}}/templatestyles-test" />
 <style data-mw-deduplicate="TemplateStyles:r{{REV:styles2.css}}/templatestyles-test">.templatestyles-test .bar{color:green}</style>
-<link rel="mw-deduplicated-inline-style" href="mw-data:TemplateStyles:r{{REV:styles1.css}}/templatestyles-test">
-<link rel="mw-deduplicated-inline-style" href="mw-data:TemplateStyles:r{{REV:styles2.css}}/templatestyles-test"></div>
+<link rel="mw-deduplicated-inline-style" href="mw-data:TemplateStyles:r{{REV:styles1.css}}/templatestyles-test" />
+<link rel="mw-deduplicated-inline-style" href="mw-data:TemplateStyles:r{{REV:styles2.css}}/templatestyles-test" /></div>
 				' ),
 				// phpcs:enable
 			],
@@ -311,10 +315,10 @@ class TemplateStylesHooksTest extends MediaWikiLangTestCase {
 				// phpcs:disable Generic.Files.LineLength
 				trim( '
 <div class="mw-content-ltr mw-parser-output" lang="en" dir="ltr"><style data-mw-deduplicate="TemplateStyles:r{{REV:styles1.css}}">.mw-parser-output .foo{color:blue}</style>
-<link rel="mw-deduplicated-inline-style" href="mw-data:TemplateStyles:r{{REV:styles1.css}}">
+<link rel="mw-deduplicated-inline-style" href="mw-data:TemplateStyles:r{{REV:styles1.css}}" />
 <style data-mw-deduplicate="TemplateStyles:r{{REV:styles1.css}}/mw-parser-output/.foobar">.mw-parser-output .foobar .foo{color:blue}</style>
 <style data-mw-deduplicate="TemplateStyles:r{{REV:styles1.css}}/mw-parser-output/.foobaz">.mw-parser-output .foobaz .foo{color:blue}</style>
-<link rel="mw-deduplicated-inline-style" href="mw-data:TemplateStyles:r{{REV:styles1.css}}/mw-parser-output/.foobar"></div>
+<link rel="mw-deduplicated-inline-style" href="mw-data:TemplateStyles:r{{REV:styles1.css}}/mw-parser-output/.foobar" /></div>
 				' ),
 				// phpcs:enable
 			],

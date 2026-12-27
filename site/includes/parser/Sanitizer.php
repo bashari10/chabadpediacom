@@ -510,10 +510,13 @@ class Sanitizer {
 			# Allow any attribute beginning with "data-"
 			# However:
 			# * Disallow data attributes used by MediaWiki code
-			# * Ensure that the attribute is not namespaced by banning
-			#   colons.
+			# * Ensure that the attribute is not namespaced by banning colons.
+			# * Ensure attribute name will be accepted by the HTML parser;
+			#   see https://github.com/whatwg/dom/issues/849#issuecomment-1007541209
+			# * Underscore and double-wide underscore (U+FF3F) is disallowed
+			#   here (but not in Parsoid): T407131
 			if ( (
-				!preg_match( '/^data-[^:]*$/i', $attribute ) &&
+				!preg_match( '|^data-[^:= \t\r\f\n/>\0_＿]*$|Di', $attribute ) &&
 				!array_key_exists( $attribute, $allowed )
 			) || self::isReservedDataAttribute( $attribute ) ) {
 				continue;
@@ -528,6 +531,9 @@ class Sanitizer {
 			# Escape HTML id attributes
 			if ( $attribute === 'id' ) {
 				$value = self::escapeIdForAttribute( $value, self::ID_PRIMARY );
+				if ( $value === false || $value === '' ) {
+					continue;
+				}
 			}
 
 			# Escape HTML id reference lists
@@ -722,7 +728,7 @@ class Sanitizer {
 				| image\s*\(
 				| image-set\s*\(
 				| attr\s*\([^)]+[\s,]+url
-			!ix', $value ) ) {
+			!ix', $value ) || preg_last_error() !== PREG_NO_ERROR ) {
 			return '/* insecure input */';
 		}
 		return $value;
@@ -858,7 +864,8 @@ class Sanitizer {
 			'RFC'  => '&#82;FC',
 			'PMID' => '&#80;MID',
 			'|'    => '&#124;',
-			'__'   => '&#95;_',
+			'_'    => '&#95;',
+			'＿'    => '&#xFF3F;', // Japanese magic words
 		] );
 
 		# Stupid hack
@@ -1239,14 +1246,24 @@ class Sanitizer {
 		}
 	}
 
-	private static function hexCharReference( string $codepoint ): ?string {
-		$point = hexdec( $codepoint );
-		// hexdec() might return a float if the string is too long
-		if ( is_int( $point ) && self::validateCodepoint( $point ) ) {
-			return sprintf( '&#x%x;', $point );
-		} else {
+	/**
+	 * Parse a hexadecimal character reference string into a codepoint integer,
+	 * or return null if it exceeds the valid Unicode range (> U+10FFFF).
+	 */
+	private static function parseHexCodepoint( string $hex ): ?int {
+		$trimmed = ltrim( $hex, '0' );
+		if ( strlen( $trimmed ) > 6 ) {
 			return null;
 		}
+		return intval( $trimmed, 16 );
+	}
+
+	private static function hexCharReference( string $codepoint ): ?string {
+		$point = self::parseHexCodepoint( $codepoint );
+		if ( $point !== null && self::validateCodepoint( $point ) ) {
+			return sprintf( '&#x%x;', $point );
+		}
+		return null;
 	}
 
 	/**
@@ -1305,11 +1322,12 @@ class Sanitizer {
 		if ( isset( $matches[1] ) ) {
 			return self::decodeEntity( $matches[1] );
 		} elseif ( isset( $matches[2] ) ) {
-			return self::decodeChar( intval( $matches[2] ) );
+			// Value is user provided string and may exceed native int bounds.
+			// phpcs:ignore Generic.PHP.NoSilencedErrors.Discouraged
+			return self::decodeChar( @intval( $matches[2] ) );
 		} elseif ( isset( $matches[3] ) ) {
-			$point = hexdec( $matches[3] );
-			// hexdec() might return a float if the string is too long
-			if ( !is_int( $point ) ) {
+			$point = self::parseHexCodepoint( $matches[3] );
+			if ( $point === null ) {
 				// Invalid character reference.
 				return \UtfNormal\Constants::UTF8_REPLACEMENT;
 			}

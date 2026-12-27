@@ -2,14 +2,20 @@
 
 namespace MediaWiki\Extension\OATHAuth\Special;
 
-use HTMLForm;
 use ManualLogEntry;
-use MediaWiki\Config\ConfigException;
+use MediaWiki\CheckUser\Hooks as CheckUserHooks;
 use MediaWiki\Extension\OATHAuth\OATHUserRepository;
+use MediaWiki\HTMLForm\HTMLForm;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\SpecialPage\FormSpecialPage;
+use MediaWiki\Status\Status;
+use MediaWiki\User\CentralId\CentralIdLookup;
+use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
 use MWException;
+use UserBlockedError;
+use UserNotLoggedIn;
 
 class VerifyOATHForUser extends FormSpecialPage {
 
@@ -17,6 +23,7 @@ class VerifyOATHForUser extends FormSpecialPage {
 	private const OATHAUTH_NOT_ENABLED = 'disabled';
 	private OATHUserRepository $userRepo;
 	private UserFactory $userFactory;
+	private CentralIdLookup $centralIdLookup;
 
 	/** @var string */
 	private $enabledStatus;
@@ -27,13 +34,15 @@ class VerifyOATHForUser extends FormSpecialPage {
 	/**
 	 * @param OATHUserRepository $userRepo
 	 * @param UserFactory $userFactory
+	 * @param CentralIdLookup $centralIdLookup
 	 */
-	public function __construct( $userRepo, $userFactory ) {
+	public function __construct( $userRepo, $userFactory, $centralIdLookup ) {
 		// messages used: verifyoathforuser (display "name" on Special:SpecialPages),
 		// right-oathauth-verify-user, action-oathauth-verify-user
 		parent::__construct( 'VerifyOATHForUser', 'oathauth-verify-user' );
 		$this->userRepo = $userRepo;
 		$this->userFactory = $userFactory;
+		$this->centralIdLookup = $centralIdLookup;
 	}
 
 	/**
@@ -77,6 +86,17 @@ class VerifyOATHForUser extends FormSpecialPage {
 	}
 
 	/**
+	 * @param User $user
+	 * @throws UserBlockedError
+	 * @throws UserNotLoggedIn
+	 */
+	protected function checkExecutePermissions( User $user ) {
+		$this->requireNamedUser();
+
+		parent::checkExecutePermissions( $user );
+	}
+
+	/**
 	 * @param string $par
 	 */
 	public function execute( $par ) {
@@ -106,18 +126,20 @@ class VerifyOATHForUser extends FormSpecialPage {
 		];
 	}
 
-	/**
-	 * @param array $formData
-	 * @return array|true
-	 * @throws ConfigException
-	 * @throws MWException
-	 */
+	/** @inheritDoc */
 	public function onSubmit( array $formData ) {
 		$this->targetUser = $formData['user'];
 		$user = $this->userFactory->newFromName( $this->targetUser );
-		if ( !$user || $user->getId() === 0 ) {
+		// T424117, same as T393253 - Check the username is valid, but don't check if
+		// it exists on the local wiki. Instead, check there is a valid central ID.
+		if ( !$user || $this->centralIdLookup->centralIdFromName( $formData['user'] ) === 0 ) {
 			return [ 'oathauth-user-not-found' ];
 		}
+
+		if ( $this->getUser()->pingLimiter( 'verify-2fa' ) ) {
+			return Status::newFatal( 'oathauth-throttled' );
+		}
+
 		$oathUser = $this->userRepo->findByUser( $user );
 
 		$this->enabledStatus = $oathUser->isTwoFactorAuthEnabled()
@@ -130,6 +152,10 @@ class VerifyOATHForUser extends FormSpecialPage {
 		$logEntry->setTarget( $user->getUserPage() );
 		$logEntry->setComment( $formData['reason'] );
 		$logEntry->insert();
+
+		if ( ExtensionRegistry::getInstance()->isLoaded( 'CheckUser' ) ) {
+			CheckUserHooks::updateCheckUserData( $logEntry->getRecentChange() );
+		}
 
 		LoggerFactory::getInstance( 'authentication' )->info(
 			'OATHAuth status checked for {usertarget} by {user} from {clientip}', [

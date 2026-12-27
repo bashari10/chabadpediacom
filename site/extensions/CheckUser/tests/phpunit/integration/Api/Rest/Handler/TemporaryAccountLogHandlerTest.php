@@ -6,9 +6,9 @@ use JobQueueGroup;
 use LogPage;
 use ManualLogEntry;
 use MediaWiki\CheckUser\Api\Rest\Handler\TemporaryAccountLogHandler;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Permissions\Authority;
 use MediaWiki\Permissions\PermissionManager;
+use MediaWiki\Request\FauxRequest;
 use MediaWiki\Rest\RequestData;
 use MediaWiki\Tests\Rest\Handler\HandlerTestTrait;
 use MediaWiki\Tests\Unit\Permissions\MockAuthorityTrait;
@@ -66,12 +66,12 @@ class TemporaryAccountLogHandlerTest extends MediaWikiIntegrationTestCase {
 			->onlyMethods( [ 'performLogsLookup' ] )
 			->setConstructorArgs( array_values( array_merge(
 				[
-					'config' => MediaWikiServices::getInstance()->getMainConfig(),
+					'config' => $this->getServiceContainer()->getMainConfig(),
 					'jobQueueGroup' => $this->createMock( JobQueueGroup::class ),
 					'permissionManager' => $permissionManager,
 					'userOptionsLookup' => $userOptionsLookup,
 					'userNameUtils' => $userNameUtils,
-					'dbProvider' => MediaWikiServices::getInstance()->getDBLoadBalancerFactory(),
+					'dbProvider' => $this->getServiceContainer()->getDBLoadBalancerFactory(),
 					'actorStore' => $actorStore,
 					'blockManager' => $this->getServiceContainer()->getBlockManager(),
 				],
@@ -110,7 +110,6 @@ class TemporaryAccountLogHandlerTest extends MediaWikiIntegrationTestCase {
 	 * @dataProvider provideExecute
 	 */
 	public function testExecute( $expected, $options ) {
-		$this->setMwGlobals( 'wgCheckUserEventTablesMigrationStage', SCHEMA_COMPAT_NEW );
 		$temporaryAccountLogHandler = $this->getTemporaryAccountLogHandler();
 		$temporaryAccountLogHandler->method( 'performLogsLookup' )
 			->willReturnCallback( static function ( $ids ) {
@@ -173,7 +172,6 @@ class TemporaryAccountLogHandlerTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testErrorOnMissingLogIds() {
-		$this->setMwGlobals( 'wgCheckUserEventTablesMigrationStage', SCHEMA_COMPAT_NEW );
 		$this->expectExceptionCode( 400 );
 		$this->expectExceptionMessage( 'paramvalidator-missingparam' );
 		$this->executeHandlerAndGetBodyData(
@@ -191,8 +189,7 @@ class TemporaryAccountLogHandlerTest extends MediaWikiIntegrationTestCase {
 
 	public function testWhenLogPerformerIsSuppressed() {
 		$this->enableAutoCreateTempUser();
-		$this->getServiceContainer()->getTempUserCreator()->create( '*Unregistered 1' );
-		$this->setMwGlobals( 'wgCheckUserEventTablesMigrationStage', SCHEMA_COMPAT_NEW );
+		$this->getServiceContainer()->getTempUserCreator()->create( '*Unregistered 1', new FauxRequest() );
 		// Set up a mock actor store that gets the real actor ID for the test temp user.
 		$actorStore = $this->createMock( ActorStore::class );
 		$actorStore->method( 'findActorIdByName' )
@@ -226,23 +223,6 @@ class TemporaryAccountLogHandlerTest extends MediaWikiIntegrationTestCase {
 			$this->mockRegisteredAuthorityWithPermissions( [ 'checkuser-temporary-account' ] )
 		);
 		$this->assertArrayEquals( [], $data['ips'] );
-	}
-
-	public function testErrorOnWrongMigrationStage() {
-		$this->setMwGlobals( 'wgCheckUserEventTablesMigrationStage', SCHEMA_COMPAT_OLD );
-		$this->expectExceptionCode( 404 );
-		$this->expectExceptionMessage( 'rest-no-match' );
-		$this->executeHandlerAndGetBodyData(
-			$this->getTemporaryAccountLogHandler(),
-			$this->getRequestData( [
-				'ids' => []
-			] ),
-			[],
-			[],
-			[],
-			[],
-			$this->getAuthorityForSuccess()
-		);
 	}
 
 	public function testPerformLogsLookup() {
@@ -285,7 +265,7 @@ class TemporaryAccountLogHandlerTest extends MediaWikiIntegrationTestCase {
 				'cule_ip'         => '1.2.3.4',
 				'cule_ip_hex'     => IPUtils::toHex( '1.2.3.4' ),
 				'cule_log_id' => 10,
-				'cule_timestamp'  => $this->db->timestamp( '20200101000000' ),
+				'cule_timestamp'  => $this->getDb()->timestamp( '20200101000000' ),
 				'cule_agent'      => 'foo user agent',
 				'cule_xff'        => 0,
 				'cule_xff_hex'    => null,
@@ -295,7 +275,7 @@ class TemporaryAccountLogHandlerTest extends MediaWikiIntegrationTestCase {
 				'cule_ip'         => '1.2.3.5',
 				'cule_ip_hex'     => IPUtils::toHex( '1.2.3.5' ),
 				'cule_log_id' => 100,
-				'cule_timestamp'  => $this->db->timestamp( '20210101000000' ),
+				'cule_timestamp'  => $this->getDb()->timestamp( '20210101000000' ),
 				'cule_agent'      => 'foo user agent',
 				'cule_xff'        => 0,
 				'cule_xff_hex'    => null,
@@ -305,14 +285,14 @@ class TemporaryAccountLogHandlerTest extends MediaWikiIntegrationTestCase {
 				'cule_ip'         => '1.2.3.5',
 				'cule_ip_hex'     => IPUtils::toHex( '1.2.3.5' ),
 				'cule_log_id' => 1000,
-				'cule_timestamp'  => $this->db->timestamp( '20220101000000' ),
+				'cule_timestamp'  => $this->getDb()->timestamp( '20220101000000' ),
 				'cule_agent'      => 'foo user agent',
 				'cule_xff'        => 0,
 				'cule_xff_hex'    => null,
 			],
 		];
 
-		$this->db->newInsertQueryBuilder()
+		$this->getDb()->newInsertQueryBuilder()
 			->insertInto( 'cu_log_event' )
 			->rows( $testData )
 			->caller( __METHOD__ )

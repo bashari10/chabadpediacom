@@ -4,15 +4,17 @@ namespace MediaWiki\CheckUser\Tests\Integration\Api\Rest\Handler;
 
 use JobQueueGroup;
 use MediaWiki\CheckUser\Api\Rest\Handler\TemporaryAccountRevisionHandler;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Permissions\Authority;
 use MediaWiki\Permissions\PermissionManager;
+use MediaWiki\Rest\LocalizedHttpException;
 use MediaWiki\Rest\RequestData;
+use MediaWiki\Rest\Validator\Validator;
 use MediaWiki\Revision\ArchiveSelectQueryBuilder;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\RevisionSelectQueryBuilder;
 use MediaWiki\Revision\RevisionStore;
 use MediaWiki\Tests\Rest\Handler\HandlerTestTrait;
+use MediaWiki\Tests\Unit\MockServiceDependenciesTrait;
 use MediaWiki\User\ActorStore;
 use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\UserIdentityValue;
@@ -32,6 +34,7 @@ use Wikimedia\Rdbms\IReadableDatabase;
 class TemporaryAccountRevisionHandlerTest extends MediaWikiIntegrationTestCase {
 
 	use HandlerTestTrait;
+	use MockServiceDependenciesTrait;
 
 	/**
 	 * By default, services are mocked for a successful Response.
@@ -77,12 +80,12 @@ class TemporaryAccountRevisionHandlerTest extends MediaWikiIntegrationTestCase {
 
 		return new TemporaryAccountRevisionHandler( ...array_values( array_merge(
 			[
-				'config' => MediaWikiServices::getInstance()->getMainConfig(),
+				'config' => $this->getServiceContainer()->getMainConfig(),
 				'jobQueueGroup' => $this->createMock( JobQueueGroup::class ),
 				'permissionManager' => $permissionManager,
 				'userOptionsLookup' => $userOptionsLookup,
 				'userNameUtils' => $userNameUtils,
-				'dbProvider' => MediaWikiServices::getInstance()->getDBLoadBalancerFactory(),
+				'dbProvider' => $this->getServiceContainer()->getDBLoadBalancerFactory(),
 				'actorStore' => $actorStore,
 				'blockManager' => $this->getServiceContainer()->getBlockManager(),
 				'revisionStore' => $mockRevisionStore,
@@ -227,6 +230,19 @@ class TemporaryAccountRevisionHandlerTest extends MediaWikiIntegrationTestCase {
 		];
 	}
 
+	public function testFailsWithoutValidToken() {
+		$handler = $this->newServiceInstance( TemporaryAccountRevisionHandler::class, [] );
+		$validator = $this->createMock( Validator::class );
+		$this->expectException( LocalizedHttpException::class );
+		$request = new RequestData();
+		$config = [
+			'path' => '/foo'
+		];
+		$this->initHandler( $handler, $request, $config, [], null, $this->getSession( false ) );
+		// Invoking the method to be tested
+		$this->validateHandler( $handler );
+	}
+
 	public function testErrorOnMissingRevisionIds() {
 		$this->expectExceptionCode( 400 );
 		$this->expectExceptionMessage( 'paramvalidator-missingparam' );
@@ -319,21 +335,21 @@ class TemporaryAccountRevisionHandlerTest extends MediaWikiIntegrationTestCase {
 				'cuc_ip'         => '1.2.3.4',
 				'cuc_ip_hex'     => IPUtils::toHex( '1.2.3.4' ),
 				'cuc_this_oldid' => 10,
-				'cuc_timestamp'  => $this->db->timestamp( '20200101000000' ),
+				'cuc_timestamp'  => $this->getDb()->timestamp( '20200101000000' ),
 			],
 			[
 				'cuc_actor'      => 1234,
 				'cuc_ip'         => '1.2.3.5',
 				'cuc_ip_hex'     => IPUtils::toHex( '1.2.3.5' ),
 				'cuc_this_oldid' => 100,
-				'cuc_timestamp'  => $this->db->timestamp( '20210101000000' ),
+				'cuc_timestamp'  => $this->getDb()->timestamp( '20210101000000' ),
 			],
 			[
 				'cuc_actor'      => 1234,
 				'cuc_ip'         => '1.2.3.5',
 				'cuc_ip_hex'     => IPUtils::toHex( '1.2.3.5' ),
 				'cuc_this_oldid' => 1000,
-				'cuc_timestamp'  => $this->db->timestamp( '20220101000000' ),
+				'cuc_timestamp'  => $this->getDb()->timestamp( '20220101000000' ),
 			],
 		];
 
@@ -346,16 +362,16 @@ class TemporaryAccountRevisionHandlerTest extends MediaWikiIntegrationTestCase {
 			'cuc_page_id'    => 1,
 			'cuc_xff'        => 0,
 			'cuc_xff_hex'    => null,
-			'cuc_actiontext' => '',
 			'cuc_comment_id' => 0,
 			'cuc_last_oldid' => 0,
 		];
 
+		$queryBuilder = $this->getDb()->newInsertQueryBuilder()
+			->insertInto( 'cu_changes' )
+			->caller( __METHOD__ );
 		foreach ( $testData as $row ) {
-			$this->db->newInsertQueryBuilder()
-				->insertInto( 'cu_changes' )
-				->row( $row + $commonData )
-				->execute();
+			$queryBuilder->row( $row + $commonData );
 		}
+		$queryBuilder->execute();
 	}
 }

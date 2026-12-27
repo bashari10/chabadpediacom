@@ -12,7 +12,8 @@
 			"Meisam",
 			"Mjbmr",
 			"Reza1615",
-			"ZxxZxxZ"
+			"ZxxZxxZ",
+			"LProfo"
 		]
 	},
 	"usermerge": "ادغام و حذف‌کردن کاربران",
@@ -38,5 +39,6 @@
 	"action-usermerge": "ادغام کاربران",
 	"usermerge-autopagedelete": "صفحه به طور خودکار درهنگام ادغام کاربران حذف شد",
 	"usermerge-page-unmoved": "امکان انتقال صفحهٔ $1 به $2 وجود ندارد.",
-	"usermerge-move-log": "انتقال خودکار صفحه هنگام ادغام حساب «$1» به «[[User:$2|$2]]»"
+	"usermerge-move-log": "انتقال خودکار صفحه هنگام ادغام حساب «$1» به «[[User:$2|$2]]»",
+	"log-action-filter-usermerge": "نوع کنش:"
 }

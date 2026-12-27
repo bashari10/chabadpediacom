@@ -13,6 +13,7 @@ use MediaWiki\Output\OutputPage;
 use MediaWiki\SpecialPage\SpecialPage;
 use OOUI\ButtonInputWidget;
 use OOUI\FormLayout;
+use Psr\Log\LoggerInterface;
 
 class SpecialMathWikibase extends SpecialPage {
 	/**
@@ -20,22 +21,13 @@ class SpecialMathWikibase extends SpecialPage {
 	 */
 	private const PARAMETER = "qid";
 
-	/**
-	 * @var MathWikibaseConnector Wikibase connection
-	 */
-	private MathWikibaseConnector $wikibase;
-
-	/**
-	 * @var \Psr\Log\LoggerInterface
-	 */
-	private $logger;
+	private readonly LoggerInterface $logger;
 
 	public function __construct(
-		MathWikibaseConnector $wikibase
+		private readonly MathWikibaseConnector $wikibase,
 	) {
 		parent::__construct( 'MathWikibase' );
 
-		$this->wikibase = $wikibase;
 		$this->logger = LoggerFactory::getInstance( 'Math' );
 	}
 
@@ -103,7 +95,7 @@ class SpecialMathWikibase extends SpecialPage {
 			'items' => [ $actionField ]
 		] );
 
-		$this->getOutput()->addHTML( $formLayout );
+		$this->getOutput()->addHTML( (string)$formLayout );
 	}
 
 	/**
@@ -155,7 +147,7 @@ class SpecialMathWikibase extends SpecialPage {
 		// FIXME: There are other reasons to have a colon in an Item's description, e.g.
 		// https://www.wikidata.org/wiki/Special:MathWikibase?qid=Q6203
 		if ( preg_match( '/(.*):\s*(.*)/', $info->getDescription() ?? '', $matches ) ) {
-			$output->setSubtitle( $matches[1] );
+			$output->setSubtitle( htmlspecialchars( $matches[1] ) );
 		}
 
 		// add formula information
@@ -173,30 +165,27 @@ class SpecialMathWikibase extends SpecialPage {
 			$output->addHTML( Html::rawElement( "p", [], $formulaInfo->inContentLanguage()->parse() ) );
 		}
 
-		$labelName = $this->msg(
-			'math-wikibase-formula-header-format',
-			$this->msg( 'math-wikibase-formula-name' )->inContentLanguage(),
-			$info->getLabel()
-		)->inContentLanguage()->parse();
+		$labelName = $this->msg( 'math-wikibase-formula-header-format' )
+			->params( $this->msg( 'math-wikibase-formula-name' )->inContentLanguage() )
+			->plaintextParams( $info->getLabel() )
+			->inContentLanguage()->parse();
 		$output->addHTML( Html::rawElement( "p", [], $labelName ) );
 
 		if ( isset( $matches[2] ) ) {
-			$labelType = $this->msg(
-				'math-wikibase-formula-header-format',
-				$this->msg( 'math-wikibase-formula-type' )->inContentLanguage(),
-				$matches[1]
-			)->inContentLanguage()->parse();
+			$labelType = $this->msg( 'math-wikibase-formula-header-format' )
+				->params( $this->msg( 'math-wikibase-formula-type' )->inContentLanguage() )
+				->plaintextParams( $matches[1] )
+				->inContentLanguage()->parse();
 			$output->addHTML( Html::rawElement( "p", [], $labelType ) );
 
 			$description = $matches[2];
 		} else {
 			$description = $info->getDescription() ?? '';
 		}
-		$labelDesc = $this->msg(
-			'math-wikibase-formula-header-format',
-			$this->msg( 'math-wikibase-formula-description' )->inContentLanguage(),
-			$description
-		)->inContentLanguage()->parse();
+		$labelDesc = $this->msg( 'math-wikibase-formula-header-format' )
+			->params( $this->msg( 'math-wikibase-formula-description' )->inContentLanguage() )
+			->plaintextParams( $description )
+			->inContentLanguage()->parse();
 		$output->addHTML( Html::rawElement( "p", [], $labelDesc ) );
 
 		// add parts of formula
