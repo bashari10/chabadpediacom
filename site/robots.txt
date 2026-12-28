@@ -5,4 +5,16 @@ Disallow: /index.php?
 Disallow: /Special:
 Disallow: /api.php
 Disallow: /rest.php
+
+User-agent: Googlebot
+Allow: /load.php
+Allow: /index.php?title=MediaWiki:
+Allow: /index.php?*mobileaction=
+Disallow: /index.php?*title=Special:
+Disallow: /index.php?*title=Special%3A
+Disallow: /index.php?
+Disallow: /Special:
+Disallow: /api.php
+Disallow: /rest.php
+
 Sitemap: https://chabadpedia.com/sitemap/sitemap-index-chabadpedia.xml
