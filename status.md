@@ -4,7 +4,9 @@
 
 > **28.12.2026, 01:08 UTC: robots.txt, קבוצה נפרדת ל־Googlebot (בקשת לקוח, שלב 1)** ✅ הכללים נבדקו
 > לגוגל בלבד נפתח `/index.php?*mobileaction=`, כדי שיראה את ה־`noindex` ויסיר כתובות כפולות. דפי `Special:` דרך index.php נשארו חסומים, ושאר הסורקים לא הושפעו. כשמשנים את קבוצת `*`, לעדכן גם את קבוצת Googlebot, כי גוגל קורא רק אותה.
-> נבדק: `oldid`, ‏`action=edit`, ‏`redirect=no` ו־`mobileaction` כבר מחזירים `noindex` ו־canonical נכון. **שלב 2, רק אם העומס תקין ובאישור:** לפתוח `redirect=no` ו־`oldid=`, ובסוף `action=edit`.
+> נבדק: `oldid`, ‏`action=edit`, ‏`redirect=no` ו־`mobileaction` כבר מחזירים `noindex` ו־canonical נכון. **השלבים הבאים, רק אם העומס תקין ובאישור:** קודם `redlink=1` (כ־15 אלף דפים חסרים), אחר כך `redirect=no`. ‏`oldid=`, ‏`action=edit`, היסטוריה ו־`Special:` נשארים חסומים: לפי מדגם של הלקוח מ־Search Console כמעט אין מהם כניסות.
+> מטמון Cloudflare של robots.txt נוקה ב־28.12 (רק הכתובת הזו), והקובץ החדש מוגש.
+> `text.chabadpedia.com` ו־`zitut.chabadpedia.com` (‏MediaWiki 1.40.3, משתמשים אחרים בשרת): בדפי `mobileaction` אין `noindex` ואין canonical, ולכן לא לפתוח אותם לפני שזה מתוקן.
 > בסיס להשוואה, בקשות Googlebot ביום: 24.12: ‏2,066, ‏25.12: ‏1,748, ‏26.12: ‏3,042, ‏27.12: ‏3,103 (מהן ל־`mobileaction` עד 20 ביום).
 
 > **28.12.2026: גם chabadpedia.co.il שודרג ל־1.43.15** (בסשן שלו) ✅ התמונות באתר באנגלית נבדקו
