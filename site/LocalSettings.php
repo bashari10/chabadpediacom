@@ -405,13 +405,3 @@ wfLoadExtension( 'WikiSEO' );
 $wgMetadataGenerators = [ 'OpenGraph', 'Twitter', 'SchemaOrg' ];
 $wgWikiSeoEnableAutoDescription = true;
 $wgWikiSeoTryCleanAutoDescription = true;
-
-# תמונות מ-chabadpedia.co.il: תאימות ל-API ישן (1.43.1). להסיר אחרי שהאתר בעברית ישודרג ל-1.43.15.
-wfLoadExtension( 'ForeignThumbCompat' );
-foreach ( $wgForeignFileRepos as &$cpRepo ) {
-	if ( $cpRepo['name'] === 'cphe' ) {
-		$cpRepo['class'] = 'MediaWiki\Extension\ForeignThumbCompat\CompatForeignAPIRepo';
-		$cpRepo['directory'] = "$IP/images";
-	}
-}
-unset( $cpRepo );
