@@ -10,6 +10,7 @@ User-agent: Googlebot
 Allow: /load.php
 Allow: /index.php?title=MediaWiki:
 Allow: /index.php?*mobileaction=
+Allow: /index.php?*redlink=1
 Disallow: /index.php?*title=Special:
 Disallow: /index.php?*title=Special%3A
 Disallow: /index.php?
